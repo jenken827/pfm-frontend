@@ -211,6 +211,8 @@ run_flutter_build() {
     
     # 获取应用名称、版本号和构建号
     APP_NAME=$(grep -E '^name: ' pubspec.yaml | sed 's/name: //' | tr -d ' ')
+    # 交付包文件名前缀：不用 Dart 包名（pfm 会与后端交付物撞名），统一用产品名 CloudDock
+    ARTIFACT_NAME="${ARTIFACT_NAME:-clouddock}"
     VERSION_INFO=$(grep -E '^version: ' pubspec.yaml | sed 's/version: //')
     VERSION=$(echo "$VERSION_INFO" | cut -d'+' -f1)
     BUILD_NUMBER_DATE=$(echo "$VERSION_INFO" | cut -d'+' -f2)
@@ -220,31 +222,32 @@ run_flutter_build() {
     BUILD_NUMBER="${BUILD_NUMBER_DATE}-${COMMIT_HASH}"
     
     echo "应用名称: $APP_NAME"
+    echo "交付包前缀: $ARTIFACT_NAME"
     echo "版本号: $VERSION"
     echo "构建号: $BUILD_NUMBER"
     
     # 根据平台执行不同的构建命令
     case "$PLATFORM" in
         android|apk)
-            build_android_apk "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_android_apk "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         appbundle)
-            build_android_appbundle "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_android_appbundle "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         ios)
-            build_ios "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_ios "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         windows)
-            build_windows "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_windows "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         macos)
-            build_macos "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_macos "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         linux)
-            build_linux "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_linux "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         web)
-            build_web "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            build_web "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
         *)
             echo "❌ 错误: 不支持的平台 '$PLATFORM'"
@@ -444,7 +447,7 @@ require_release_signing() {
 
 # 构建 Android APK
 build_android_apk() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
@@ -498,8 +501,8 @@ build_android_apk() {
         local basename=$(basename "$apk")
         local abi=$(echo "$basename" | sed -E 's/app-(.+)-release\.apk/\1/')
         
-        # 构建新文件名：<项目名>_<版本号>_<构建日期YYYYMMDD>-<短commit>_<平台/ABI>.apk
-        local new_name="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_${abi}.apk"
+        # 构建新文件名：<产品名>_<版本号>_<构建日期YYYYMMDD>-<短commit>_<平台/ABI>.apk
+        local new_name="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}_${abi}.apk"
         local new_path="$APK_DIR/$new_name"
         
         cp "$apk" "$new_path"
@@ -523,12 +526,12 @@ build_android_apk() {
 
 # 构建 Android App Bundle
 build_android_appbundle() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
     # 构建输出文件名
-    local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}.aab"
+    local OUTPUT_NAME="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}.aab"
     
     echo "📦 构建 Android App Bundle..."
     echo "目标输出文件名: $OUTPUT_NAME"
@@ -571,7 +574,7 @@ build_android_appbundle() {
 
 # 构建 iOS
 build_ios() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
@@ -591,12 +594,12 @@ build_ios() {
 
 # 构建 Windows
 build_windows() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
     # 构建输出文件名
-    local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}"
+    local OUTPUT_NAME="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}"
     
     echo "🪟 构建 Windows..."
     echo "目标输出目录: $OUTPUT_NAME"
@@ -631,7 +634,7 @@ build_windows() {
 
 # 构建 macOS
 build_macos() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
@@ -651,7 +654,7 @@ build_macos() {
 
 # 构建 Linux
 build_linux() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
@@ -683,12 +686,12 @@ build_linux() {
 
 # 构建 Web
 build_web() {
-    local APP_NAME="$1"
+    local ARTIFACT_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
     # 构建输出文件名
-    local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_web"
+    local OUTPUT_NAME="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}_web"
     
     echo "🌐 构建 Web..."
     

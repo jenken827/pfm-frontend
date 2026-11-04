@@ -43,7 +43,7 @@ puro flutter pub get          # 或 ./dev.sh get
 ```
 
 `build` / `all` 会自动把 `pubspec.yaml` 的版本号补成「语义版本 + 日期构建号」，并把交付包按
-`pfm_<版本>_<YYYYMMDD>-<短commit8>_<平台>.<扩展名>` 拷到 `release/`（该目录不进版本控制）。
+`clouddock_<版本>_<YYYYMMDD>-<短commit8>_<平台>.<扩展名>` 拷到 `release/`（该目录不进版本控制）。
 
 ### Android 发布签名
 
@@ -68,12 +68,12 @@ android/pfm-release.jks     # 具体文件名由 key.properties 的 storeFile �
 git tag v1.2.3 && git push origin v1.2.3
 ```
 
-产物（`checksums.txt` 里带 SHA-256）：
+产物（`checksums.txt` 里带 SHA-256；文件名前缀统一用产品名 `clouddock`，不用包名 `pfm`，避免与后端交付物混淆）：
 
 ```
-pfm_<版本>_<YYYYMMDD>-<短commit8>_arm64-v8a.apk          # Android，arm64 手机直接装
-pfm_<版本>_<YYYYMMDD>-<短commit8>_windows-x64-setup.exe  # Windows 安装包（双击安装，装到当前用户目录）
-pfm_<版本>_<YYYYMMDD>-<短commit8>_windows-x64.zip        # Windows 便携版，解压后跑 Release/clouddock.exe
+clouddock_<版本>_<YYYYMMDD>-<短commit8>_arm64-v8a.apk          # Android，arm64 手机直接装
+clouddock_<版本>_<YYYYMMDD>-<短commit8>_windows-x64-setup.exe  # Windows 安装包（双击安装，装到当前用户目录）
+clouddock_<版本>_<YYYYMMDD>-<短commit8>_windows-x64.zip        # Windows 便携版，解压后跑 Release/clouddock.exe
 ```
 
 要点：

@@ -83,8 +83,9 @@ jobs:
           echo "short=${short}" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "dry_run=${dry}" >> "$GITHUB_OUTPUT"
-          # 交付包命名：<项目>_<版本>_<YYYYMMDD>-<短commit8>_<平台>
-          echo "name=pfm_${version}_${build_date}-${short}" >> "$GITHUB_OUTPUT"
+          # 交付包命名：<产品>_<版本>_<YYYYMMDD>-<短commit8>_<平台>
+          # 前缀用产品名 clouddock，不用 Dart 包名 pfm（会与后端交付物撞名）
+          echo "name=clouddock_${version}_${build_date}-${short}" >> "$GITHUB_OUTPUT"
           echo "版本 ${version}，构建日期 ${build_date}，commit ${short}，tag=${tag}，dry_run=${dry}"
 
   android:

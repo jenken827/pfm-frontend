@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -7,6 +8,7 @@ import 'package:hive_ce_flutter/adapters.dart';
 import 'package:pfm_proto/native/file.pb.dart' show PhotoDateConfig;
 import 'package:pfm/services/album_backup_service.dart';
 import 'package:pfm/services/logger.dart';
+
 import '../models/models.dart';
 
 class LocalStorage {
@@ -48,8 +50,7 @@ class LocalStorage {
   Box get settingsBox => _settingsBox;
 
   // 检查文件服务器是否已配置（登录入口可用）
-  bool get fileServerConfigured =>
-      fileServer != null && fileServer!.isNotEmpty;
+  bool get fileServerConfigured => fileServer != null && fileServer!.isNotEmpty;
 
   // 兼容旧调用：文件服务器已配置即可视为"已配置"
   bool get isConfigured => fileServerConfigured;
@@ -59,20 +60,8 @@ class LocalStorage {
 
   Future<void> _init() async {
     const secureStorage = FlutterSecureStorage();
-    final localEncryptionKey = await secureStorage.read(
-      key: _localEncryptionKeyKey,
-    );
 
-    if (localEncryptionKey == null) {
-      final key = Hive.generateSecureKey();
-      await secureStorage.write(
-        key: _localEncryptionKeyKey,
-        value: base64UrlEncode(key),
-      );
-    }
-    final key = await secureStorage.read(key: _localEncryptionKeyKey);
-
-    final encryptionKeyUint8List = base64Url.decode(key!);
+    final encryptionKeyUint8List = await _loadEncryptionKey(secureStorage);
 
     _box = await _openBoxResilient(
       _boxname,
@@ -81,11 +70,44 @@ class LocalStorage {
     _settingsBox = await _openBoxResilient(_settingsBoxname);
   }
 
-  /// 打开 Hive box，兼容历史版本遗留数据导致的 typeId 漂移：
-  /// 旧版本（GenerateAdapters 迁移前/适配器集合变更期间）写入的帧 typeId 可能
-  /// 已不在当前适配器表（如 unknown typeId: 34），openBox 读帧时会直接抛
-  /// HiveError 导致应用启动崩溃。这里遇到该错误时备份并重置 box（本地登录态/
-  /// 服务器地址等一次性丢失，重新登录即可），避免启动即崩。
+  /// 取本地 AES 密钥；安全存储里没有或内容损坏时生成新密钥并写回。
+  ///
+  /// 密钥文件的位置由安全存储插件决定（Windows 上是
+  /// `%APPDATA%\<公司>\<产品>\`，产品名取自 exe 的版本信息），所以应用改名 /
+  /// 换用户后可能读不到旧密钥；此时只能生成新的，旧 box 由
+  /// [_openBoxResilient] 重置。
+  Future<List<int>> _loadEncryptionKey(
+    FlutterSecureStorage secureStorage,
+  ) async {
+    final stored = await secureStorage.read(key: _localEncryptionKeyKey);
+    if (stored != null) {
+      try {
+        final key = base64Url.decode(stored);
+        // HiveAesCipher 只接受 32 字节密钥
+        if (key.length == 32) return key;
+      } catch (_) {
+        // 内容不是合法 base64Url：按「没有密钥」处理
+      }
+    }
+
+    final key = Hive.generateSecureKey();
+    await secureStorage.write(
+      key: _localEncryptionKeyKey,
+      value: base64UrlEncode(key),
+    );
+    return key;
+  }
+
+  /// 打开 Hive box，并把「本地数据读不出来」的两种已知故障降级成「重置该 box」：
+  ///
+  /// 1. `unknown typeId`：旧版本（GenerateAdapters 迁移前/适配器集合变更期间）
+  ///    写入的帧 typeId 已不在当前适配器表；
+  /// 2. `Could not read the box`：box 用 AES 加密，但安全存储里的密钥变了
+  ///    （Windows 上密钥目录跟随 exe 的 ProductName，应用改名 / 换用户 / 重装
+  ///    都会生成新密钥），旧数据永远解不开。
+  ///
+  /// 两者都只涉及本地登录态 / 服务器地址这类可重建数据，重置后重新登录即可。
+  /// 绝不能让它冒泡到启动流程——那会让应用停在白窗口。
   Future<Box> _openBoxResilient(
     String name, {
     HiveAesCipher? encryptionCipher,
@@ -93,10 +115,14 @@ class LocalStorage {
     try {
       return await Hive.openBox(name, encryptionCipher: encryptionCipher);
     } on HiveError catch (e) {
-      if (!e.message.contains('unknown typeId')) rethrow;
+      final message = e.message;
+      final unknownTypeId = message.contains('unknown typeId');
+      final unreadable = message.contains('Could not read the box');
+      if (!unknownTypeId && !unreadable) rethrow;
+
       getLogger().error(
-        'Hive box $name 含未注册 typeId 的旧数据（${e.message}），'
-        '重置该 box（本地登录态/服务器配置将清除，需重新登录）',
+        'Hive box $name 无法读取（$message），重置该 box'
+        '（本地登录态/服务器配置将清除，需重新登录）',
       );
       await Hive.deleteBoxFromDisk(name);
       return Hive.openBox(name, encryptionCipher: encryptionCipher);

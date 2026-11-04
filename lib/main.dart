@@ -12,11 +12,15 @@ import 'package:pfm/blocs/blocs.dart';
 import 'package:pfm/hive/hive.dart';
 import 'package:pfm/platform/platform.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+
 import 'services/services.dart';
+
 import 'package:pfm/services/recent_files_storage.dart';
+
 import 'utils/single_instance.dart';
 import 'router/router.dart';
 import 'app.dart';
+import 'startup_failure_app.dart';
 
 Future<void> main() async {
   // 整个启动流程（含 ensureInitialized 与 runApp）运行在同一个受控 zone：
@@ -26,128 +30,145 @@ Future<void> main() async {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      // 日志最先初始化：确保启动阶段（Hive/MediaKit/后台服务）的异常与时序
-      // 都能被持久化记录，用于排查冷启动卡闪屏问题。
-      await initTalkerLogger();
-
-      // 启动时序打点：每步打印相对耗时，便于定位卡顿阶段
-      final sw = Stopwatch()..start();
-      void tick(String stage) {
-        getLogger().info('[startup] $stage (+${sw.elapsedMilliseconds}ms)');
+      // 启动阶段任何异常都要把界面画出来：Windows/macOS 的窗口要等第一帧才
+      // 显示（Windows 由 runner 的 SetNextFrameCallback 触发），异常只写进
+      // 日志而不 runApp 的话，用户看到的就是一个永远的白窗口。
+      try {
+        await _bootstrap();
+      } catch (error, stack) {
+        _logStartupFailure(error, stack);
+        runApp(StartupFailureApp(error: error, stack: stack));
       }
-
-      tick('talker initialized');
-
-      // 桌面平台单实例检查
-      if (_isDesktop()) {
-        if (hasOtherInstanceRunning()) {
-          getLogger().warning(
-            'PFM is already running (exe: $currentExeName)',
-          );
-          exit(0);
-        }
-      }
-      tick('single instance check');
-
-      // 初始化 MediaKit
-      MediaKit.ensureInitialized();
-      tick('mediaKit initialized');
-
-      // 桌面平台初始化托盘和窗口管理
-      if (_isDesktop()) {
-        await DesktopTray.init();
-      }
-      tick('desktop tray initialized');
-
-      // 初始化前台服务（Android 保活）
-      await ForegroundServiceManager.init();
-      tick('foreground service initialized');
-
-      // 清理可能残留的 Hive 锁文件（应用被强杀/系统杀死后锁文件未释放会导致 openBox 永久卡住）
-      await _cleanupStaleHiveLocks();
-      tick('hive lock cleanup done');
-
-      if (kReleaseMode) {
-        await Hive.initFlutter('pfm');
-      } else {
-        await Hive.initFlutter('pfm_dev');
-      }
-
-      Hive.registerAdapters();
-      tick('hive initialized');
-
-      final ls = await LocalStorage.instance();
-      GetIt.I.registerSingleton<LocalStorage>(ls);
-      tick('local storage loaded');
-
-      // 应用持久化的日志等级（initTalkerLogger 已按构建模式设置了默认值，
-      // 这里用用户配置覆盖，实现日志等级可配置）
-      final savedLogLevel = ls.logLevel;
-      if (savedLogLevel != null) {
-        setLogLevel(
-          LogLevel.values.firstWhere(
-            (l) => l.name == savedLogLevel,
-            orElse: () => kDebugMode ? LogLevel.debug : LogLevel.info,
-          ),
-        );
-      }
-
-      // 初始化后台服务
-      await BackgroundService.initialize();
-      final bgService = await BackgroundService.instance();
-      GetIt.I.registerSingleton<BackgroundService>(bgService);
-      final transferBloc = TransferBloc(bgService)
-        ..add(TransferUploadSubscribeEvent())
-        ..add(TransferDownloadSubscribeEvent());
-      GetIt.I.registerSingleton(transferBloc);
-      tick('background service + transfer bloc ready');
-
-      final recentFilesStorage = await RecentFilesStorage.instance();
-      GetIt.I.registerSingleton<RecentFilesStorage>(recentFilesStorage);
-      tick('recent files storage ready');
-
-      // 根据登录状态设置初始路由
-      if (ls.isLoggedIn) {
-        approuter.go(HomeRoute().location);
-
-        // 延迟触发相册自动备份（不阻塞启动；仅移动端，内部自行判定）
-        Future.delayed(const Duration(seconds: 3), triggerAlbumAutoBackup);
-      } else {
-        approuter.go(LoginRoute().location);
-      }
-      tick('initial route decided');
-
-      final pfmr = FmRepository();
-      tick('fm repository created');
-
-      // 全局错误挂钩：框架/平台层未捕获异常写入日志
-      FlutterError.onError = (details) {
-        FlutterError.presentError(details);
-        getLogger().error(
-          'FlutterError: ${details.exceptionAsString()}',
-          details.exception,
-          details.stack,
-        );
-      };
-      PlatformDispatcher.instance.onError = (error, stack) {
-        getLogger().error('PlatformDispatcher error: $error', error, stack);
-        return true;
-      };
-      // 首帧渲染完成 = 原生闪屏消失
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        tick('first frame rendered (splash dismissed)');
-      });
-      runApp(App(fmRepository: pfmr));
     },
     (error, stack) {
-      try {
-        getLogger().error('Uncaught zone error: $error', error, stack);
-      } catch (_) {
-        // talker 尚未初始化时兜底输出
-        debugPrint('Uncaught zone error: $error\n$stack');
-      }
+      _logStartupFailure(error, stack);
     },
   );
+}
+
+/// 启动流程：日志 → 单实例 → 托盘/窗口 → Hive → 本地存储 → 后台服务 → runApp。
+///
+/// 抛出的异常由 [main] 兜底渲染 [StartupFailureApp]。
+Future<void> _bootstrap() async {
+  // 日志最先初始化：确保启动阶段（Hive/MediaKit/后台服务）的异常与时序
+  // 都能被持久化记录，用于排查冷启动卡闪屏问题。
+  await initTalkerLogger();
+
+  // 启动时序打点：每步打印相对耗时，便于定位卡顿阶段
+  final sw = Stopwatch()..start();
+  void tick(String stage) {
+    getLogger().info('[startup] $stage (+${sw.elapsedMilliseconds}ms)');
+  }
+
+  tick('talker initialized');
+
+  // 桌面平台单实例检查
+  if (_isDesktop()) {
+    if (hasOtherInstanceRunning()) {
+      getLogger().warning('PFM is already running (exe: $currentExeName)');
+      exit(0);
+    }
+  }
+  tick('single instance check');
+
+  // 初始化 MediaKit
+  MediaKit.ensureInitialized();
+  tick('mediaKit initialized');
+
+  // 桌面平台初始化托盘和窗口管理
+  if (_isDesktop()) {
+    await DesktopTray.init();
+  }
+  tick('desktop tray initialized');
+
+  // 初始化前台服务（Android 保活）
+  await ForegroundServiceManager.init();
+  tick('foreground service initialized');
+
+  // 清理可能残留的 Hive 锁文件（应用被强杀/系统杀死后锁文件未释放会导致 openBox 永久卡住）
+  await _cleanupStaleHiveLocks();
+  tick('hive lock cleanup done');
+
+  if (kReleaseMode) {
+    await Hive.initFlutter('pfm');
+  } else {
+    await Hive.initFlutter('pfm_dev');
+  }
+
+  Hive.registerAdapters();
+  tick('hive initialized');
+
+  final ls = await LocalStorage.instance();
+  GetIt.I.registerSingleton<LocalStorage>(ls);
+  tick('local storage loaded');
+
+  // 应用持久化的日志等级（initTalkerLogger 已按构建模式设置了默认值，
+  // 这里用用户配置覆盖，实现日志等级可配置）
+  final savedLogLevel = ls.logLevel;
+  if (savedLogLevel != null) {
+    setLogLevel(
+      LogLevel.values.firstWhere(
+        (l) => l.name == savedLogLevel,
+        orElse: () => kDebugMode ? LogLevel.debug : LogLevel.info,
+      ),
+    );
+  }
+
+  // 初始化后台服务
+  await BackgroundService.initialize();
+  final bgService = await BackgroundService.instance();
+  GetIt.I.registerSingleton<BackgroundService>(bgService);
+  final transferBloc = TransferBloc(bgService)
+    ..add(TransferUploadSubscribeEvent())
+    ..add(TransferDownloadSubscribeEvent());
+  GetIt.I.registerSingleton(transferBloc);
+  tick('background service + transfer bloc ready');
+
+  final recentFilesStorage = await RecentFilesStorage.instance();
+  GetIt.I.registerSingleton<RecentFilesStorage>(recentFilesStorage);
+  tick('recent files storage ready');
+
+  // 根据登录状态设置初始路由
+  if (ls.isLoggedIn) {
+    approuter.go(HomeRoute().location);
+
+    // 延迟触发相册自动备份（不阻塞启动；仅移动端，内部自行判定）
+    Future.delayed(const Duration(seconds: 3), triggerAlbumAutoBackup);
+  } else {
+    approuter.go(LoginRoute().location);
+  }
+  tick('initial route decided');
+
+  final pfmr = FmRepository();
+  tick('fm repository created');
+
+  // 全局错误挂钩：框架/平台层未捕获异常写入日志
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    getLogger().error(
+      'FlutterError: ${details.exceptionAsString()}',
+      details.exception,
+      details.stack,
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    getLogger().error('PlatformDispatcher error: $error', error, stack);
+    return true;
+  };
+  // 首帧渲染完成 = 原生闪屏消失
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    tick('first frame rendered (splash dismissed)');
+  });
+  runApp(App(fmRepository: pfmr));
+}
+
+/// 记录启动失败；logger 本身还没初始化时退回 console。
+void _logStartupFailure(Object error, StackTrace stack) {
+  try {
+    getLogger().error('Startup failed: $error', error, stack);
+  } catch (_) {
+    debugPrint('Startup failed: $error\n$stack');
+  }
 }
 
 /// 判断是否为桌面平台

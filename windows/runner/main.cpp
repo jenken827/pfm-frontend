@@ -27,7 +27,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  // 标题 = "云坞"（UCN 转义，源码保持 ASCII，不受编译器代码页影响）
+  // Window title "CloudDock" (U+4E91 U+575E), written as UCN escapes so this
+  // file stays pure ASCII: MSVC running under a non-UTF-8 code page (e.g. CP936)
+  // rejects non-ASCII bytes here with C4819, which /WX turns into a build error.
   if (!window.Create(L"\u4E91\u575E", origin, size)) {
     return EXIT_FAILURE;
   }

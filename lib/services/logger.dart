@@ -13,8 +13,13 @@ Talker getLogger() => GetIt.I.get<Talker>();
 Directory? _logDir;
 
 /// 文件日志写入器
+///
+/// 用 [RandomAccessFile] 同步写 + 同步 flush，而不是 `openWrite()` 返回的
+/// [IOSink]：Windows 上对同一个 IOSink 连续 `writeln` + `flush` 会抛
+/// `Bad state: StreamSink is bound to a stream`，异常被吞掉后 sink 被置空，
+/// 整个进程就只剩第一行日志——排查启动问题时等于没有日志。
 class _FileLogWriter {
-  IOSink? _sink;
+  RandomAccessFile? _file;
   File? _currentFile;
   int _currentSize = 0;
   static const int _maxFileSize = 10 * 1024 * 1024; // 10MB
@@ -28,53 +33,64 @@ class _FileLogWriter {
   Future<void> _openFile() async {
     final timestamp = DateTime.now().toString().substring(0, 10);
     _currentFile = File('${_logDir!.path}/pfm_$timestamp.log');
-    _sink = _currentFile!.openWrite(mode: FileMode.append);
-    _currentSize = _currentFile!.existsSync() ? await _currentFile!.length() : 0;
+    await _currentFile!.parent.create(recursive: true);
+    _file = await _currentFile!.open(mode: FileMode.append);
+    _currentSize = await _currentFile!.length();
   }
 
   void write(String message) {
-    if (_sink == null) return;
+    final file = _file;
+    if (file == null) return;
 
     try {
       final timestamp = DateTime.now().toString().substring(11, 23);
-      _sink!.writeln('$timestamp $message');
+      // 同步写 + 同步 flush：进程被强杀/卡死时也不丢最后几条日志
+      file.writeStringSync('$timestamp $message\n');
+      file.flushSync();
       _currentSize += message.length + 1;
-      // 实时落盘：进程被强杀/卡死时尽量不丢最后几条日志
-      unawaited(_sink!.flush().catchError((_) {}));
 
       // 轮转文件
       if (_currentSize >= _maxFileSize) {
-        _rotateFiles();
+        unawaited(_rotateFiles());
       }
     } catch (e) {
-      // sink 已关闭或异常，重置
-      _sink = null;
+      // 文件被占用/磁盘异常：停掉文件日志，但不影响控制台与业务
+      _file = null;
     }
   }
 
   Future<void> _rotateFiles() async {
-    await _sink?.flush();
-    await _sink?.close();
+    final old = _file;
+    _file = null;
+    try {
+      old?.closeSync();
+    } catch (_) {}
 
-    // 删除最旧的文件
-    final files = _logDir!
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.log'))
-        .toList();
-    files.sort((a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()));
+    try {
+      final files = _logDir!
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.log'))
+          .toList();
+      files.sort(
+        (a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()),
+      );
 
-    while (files.length >= _maxFiles) {
-      await files.first.delete();
-      files.removeAt(0);
-    }
+      while (files.length >= _maxFiles) {
+        await files.first.delete();
+        files.removeAt(0);
+      }
+    } catch (_) {}
 
     await _openFile();
   }
 
   Future<void> close() async {
-    await _sink?.flush();
-    await _sink?.close();
+    final old = _file;
+    _file = null;
+    try {
+      old?.closeSync();
+    } catch (_) {}
   }
 }
 
@@ -144,17 +160,13 @@ Future<void> initTalkerLogger({
   // 后台隔离进程使用简单的 Talker，避免依赖 Flutter 插件
   final talker = isBackground
       ? Talker(
-          logger: TalkerLogger(
-            settings: TalkerLoggerSettings(level: level),
-          ),
+          logger: TalkerLogger(settings: TalkerLoggerSettings(level: level)),
           settings: TalkerSettings(),
           observer: _FileLogObserver(),
         )
       : TalkerFlutter.init(
           logger: TalkerLogger(
-            settings: TalkerLoggerSettings(
-              level: level,
-            ),
+            settings: TalkerLoggerSettings(level: level),
             formatter: CustomLoggerFormatter(),
           ),
           settings: TalkerSettings(

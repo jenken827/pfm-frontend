@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
+import 'package:pfm/l10n/l10n.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -8,6 +10,9 @@ import 'package:window_manager/window_manager.dart';
 class DesktopTray implements TrayListener {
   static final DesktopTray _instance = DesktopTray._();
   static DesktopTray get instance => _instance;
+
+  /// 已应用的托盘文案（避免每次 build 都重设）
+  static String? _appliedTooltip;
 
   DesktopTray._();
 
@@ -21,10 +26,13 @@ class DesktopTray implements TrayListener {
   Future<void> _initWindowManager() async {
     await windowManager.ensureInitialized();
 
+    // 不要设置 `backgroundColor`：window_manager 在 Windows 上会为此调用
+    // SetWindowCompositionAttribute(ACCENT_ENABLE_TRANSPARENTGRADIENT)，
+    // 一旦开了这个 accent 策略，DWM 画的标题栏文字与最小化/最大化/关闭按钮
+    // 会和标题栏同色（看不见但能点）。保持默认背景即可，窗口内容由 Flutter 铺满。
     const windowOptions = WindowOptions(
       size: Size(1280, 720),
       center: true,
-      backgroundColor: Colors.transparent,
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.normal,
     );
@@ -49,23 +57,43 @@ class DesktopTray implements TrayListener {
 
     await trayManager.setIcon(iconPath);
 
-    // 设置托盘提示
-    await trayManager.setToolTip('PFM - Personal File Manager');
-
-    // 设置右键菜单
-    await _setContextMenu();
+    // 托盘提示与菜单跟随界面语言；启动时先用系统语言，App 起来后再按用户
+    // 选择的语言刷新一次（见 [applyLocale]）
+    final l10n = _localizationsFor(PlatformDispatcher.instance.locale);
+    _appliedTooltip = l10n.tray_tooltip;
+    await trayManager.setToolTip(l10n.tray_tooltip);
+    await _setContextMenu(l10n);
 
     // 注册托盘监听器
     trayManager.addListener(_instance);
   }
 
+  /// 按界面语言刷新托盘提示与右键菜单（幂等，可反复调用）
+  static Future<void> applyLocale(Locale locale) async {
+    if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux) return;
+    final l10n = _localizationsFor(locale);
+    if (_appliedTooltip == l10n.tray_tooltip) return;
+    _appliedTooltip = l10n.tray_tooltip;
+    await trayManager.setToolTip(l10n.tray_tooltip);
+    await _instance._setContextMenu(l10n);
+  }
+
+  /// 语言对应的文案（不支持的语言回落到第一个支持项，不抛异常）
+  static AppLocalizations _localizationsFor(Locale locale) {
+    final supported = AppLocalizations.supportedLocales.firstWhere(
+      (l) => l.languageCode == locale.languageCode,
+      orElse: () => AppLocalizations.supportedLocales.first,
+    );
+    return lookupAppLocalizations(supported);
+  }
+
   /// 设置右键菜单
-  Future<void> _setContextMenu() async {
+  Future<void> _setContextMenu(AppLocalizations l10n) async {
     final menu = Menu(
       items: [
-        MenuItem(key: 'show_window', label: '显示主窗口'),
+        MenuItem(key: 'show_window', label: l10n.tray_menu_show_window),
         MenuItem.separator(),
-        MenuItem(key: 'exit', label: '退出'),
+        MenuItem(key: 'exit', label: l10n.tray_menu_exit),
       ],
     );
     await trayManager.setContextMenu(menu);

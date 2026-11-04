@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,8 +6,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:pfm/api/api.dart';
 import 'package:window_manager/window_manager.dart';
+
 import 'services/services.dart';
 import 'l10n/l10n.dart';
+import 'platform/platform.dart';
 import 'router/router.dart';
 
 class App extends StatefulWidget {
@@ -71,6 +74,9 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver {
         getLogger().info(
           'current theme: ${tl.themeName},current locale: ${tl.locale}',
         );
+
+        // 托盘提示 / 右键菜单跟随界面语言（桌面端；内部幂等，只在文案变化时重设）
+        unawaited(DesktopTray.applyLocale(Locale(tl.locale)));
 
         return RepositoryProvider.value(
           value: widget.fmRepository,

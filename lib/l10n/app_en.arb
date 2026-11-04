@@ -1150,5 +1150,17 @@
     "app_name": "CloudDock",
     "@app_name": {
         "description": "应用显示名称"
+    },
+    "tray_tooltip": "CloudDock - Personal File Manager",
+    "@tray_tooltip": {
+        "description": "Tray icon tooltip on desktop"
+    },
+    "tray_menu_show_window": "Show main window",
+    "@tray_menu_show_window": {
+        "description": "Tray context menu: show the main window"
+    },
+    "tray_menu_exit": "Exit",
+    "@tray_menu_exit": {
+        "description": "Tray context menu: quit the app"
     }
 }

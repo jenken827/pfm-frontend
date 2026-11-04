@@ -1454,5 +1454,17 @@
     "app_name": "云坞",
     "@app_name": {
         "description": "应用显示名称"
+    },
+    "tray_tooltip": "云坞 - 个人文件管理器",
+    "@tray_tooltip": {
+        "description": "桌面端托盘图标的提示文字（悬停显示）"
+    },
+    "tray_menu_show_window": "显示主窗口",
+    "@tray_menu_show_window": {
+        "description": "托盘右键菜单：显示主窗口"
+    },
+    "tray_menu_exit": "退出",
+    "@tray_menu_exit": {
+        "description": "托盘右键菜单：退出应用"
     }
 }

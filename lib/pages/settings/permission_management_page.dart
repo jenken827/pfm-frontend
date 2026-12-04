@@ -406,9 +406,19 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
 
     if (providerIds.isEmpty) return const SizedBox.shrink();
 
-    final names = providerIds.map((id) {
-      final p = _providers.where((p) => p.id == id);
-      return p.isNotEmpty ? p.first.name : 'ID:$id';
+    // 绑定列里存的是 provider id。id 可能指向管理端列表里已经没有的实例（已删除，
+    // 或残留的历史绑定），也可能指向已禁用的实例——两者都不会真正被分配使用。
+    // 直接显示 id 会变成无意义的「ID:8」，这里翻译成人能读的状态并标注出来。
+    final chips = providerIds.map((id) {
+      final matched = _providers.where((p) => p.id == id).toList();
+      if (matched.isEmpty) {
+        return _ProviderChipData('已删除(#$id)', available: false, tooltip: '该存储提供者已被删除，重新保存分配后会从绑定中移除');
+      }
+      final p = matched.first;
+      if (!p.enabled) {
+        return _ProviderChipData('${p.name}（已禁用）', available: false, tooltip: '该存储提供者已禁用，上传/下载时会被跳过');
+      }
+      return _ProviderChipData(p.name, available: true);
     }).toList();
 
     return Wrap(
@@ -416,14 +426,21 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
       runSpacing: 2,
       children: [
         Icon(Icons.cloud_done, size: 14, color: colorScheme.onSurfaceVariant),
-        ...names.map(
-          (n) => Chip(
-            label: Text(n, style: const TextStyle(fontSize: 10)),
+        ...chips.map((c) {
+          final chip = Chip(
+            label: Text(
+              c.label,
+              style: TextStyle(
+                fontSize: 10,
+                color: c.available ? null : colorScheme.onSurfaceVariant,
+              ),
+            ),
             padding: EdgeInsets.zero,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,
-          ),
-        ),
+          );
+          return c.tooltip == null ? chip : Tooltip(message: c.tooltip!, child: chip);
+        }),
       ],
     );
   }
@@ -571,4 +588,14 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
       }
     }
   }
+}
+
+/// 用户已绑定存储提供者的展示数据：available=false 表示该项不会被实际使用
+/// （provider 已删除 / 已禁用），chip 用弱化颜色并带 tooltip 说明。
+class _ProviderChipData {
+  const _ProviderChipData(this.label, {required this.available, this.tooltip});
+
+  final String label;
+  final bool available;
+  final String? tooltip;
 }

@@ -26,6 +26,9 @@ class _FolderSettingsDialogState extends State<FolderSettingsDialog> {
   List<StorageProvider> _providers = const [];
   /// 当前选中的绑定（至少一个）
   List<int> _selectedProviderIds = [];
+  /// 读取源优先顺序（开启自定义时生效；显式前缀 + 其余可用按全局顺序兜底）
+  List<int> _readOrderProviderIds = [];
+  bool _customReadOrder = false;
   bool _providersLoaded = false;
 
   @override
@@ -74,10 +77,52 @@ class _FolderSettingsDialogState extends State<FolderSettingsDialog> {
       selected = providers.map((p) => p.id.toInt()).toList();
     }
 
+    // 读取顺序：显式设置的可用 provider 作前缀，其余按全局 sortOrder 兜底；
+    // 目录自身未设置时默认不启用自定义（读取时由后端沿父目录继承）。
+    final readSorted = [...providers]..sort((a, b) {
+        final byOrder = a.sortOrder.compareTo(b.sortOrder);
+        if (byOrder != 0) return byOrder;
+        return a.id.compareTo(b.id);
+      });
+    final explicitRead = parseProviderIdsJson(widget.folder.readProviderIds)
+        .where(availableIds.contains)
+        .toList();
+    final customRead = explicitRead.isNotEmpty;
+    final readOrder = <int>[];
+    for (final id in explicitRead) {
+      if (!readOrder.contains(id)) readOrder.add(id);
+    }
+    for (final provider in readSorted) {
+      final id = provider.id.toInt();
+      if (!readOrder.contains(id)) readOrder.add(id);
+    }
+
     setState(() {
       _providers = providers;
       _selectedProviderIds = selected;
+      _customReadOrder = customRead;
+      _readOrderProviderIds = readOrder;
       _providersLoaded = true;
+    });
+  }
+
+  StorageProvider? _providerById(int id) {
+    for (final provider in _providers) {
+      if (provider.id.toInt() == id) return provider;
+    }
+    return null;
+  }
+
+  void _moveReadProvider(int index, int delta) {
+    final target = index + delta;
+    if (!_customReadOrder ||
+        target < 0 ||
+        target >= _readOrderProviderIds.length) {
+      return;
+    }
+    setState(() {
+      final id = _readOrderProviderIds.removeAt(index);
+      _readOrderProviderIds.insert(target, id);
     });
   }
 
@@ -114,6 +159,8 @@ class _FolderSettingsDialogState extends State<FolderSettingsDialog> {
 
     try {
       final repository = context.read<FmRepository>();
+      final canEditReadOrder = _providersLoaded && _providers.isNotEmpty;
+      final useCustomRead = canEditReadOrder && _customReadOrder;
       final result = await repository.updateDir(
         id: widget.folder.id,
         name: _nameController.text,
@@ -122,6 +169,10 @@ class _FolderSettingsDialogState extends State<FolderSettingsDialog> {
         providerIds: _selectedProviderIds.isEmpty
             ? null
             : List<int>.from(_selectedProviderIds),
+        readProviderIds: useCustomRead
+            ? List<int>.from(_readOrderProviderIds)
+            : null,
+        clearReadProviderIds: canEditReadOrder && !useCustomRead,
       );
 
       if (result.success) {
@@ -229,6 +280,99 @@ class _FolderSettingsDialogState extends State<FolderSettingsDialog> {
                 }),
                 Text(
                   al.folderSettings_providerHint,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+
+              // 读取源顺序
+              Text(
+                al.folderSettings_readOrderTitle,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(al.folderSettings_customReadOrder),
+                value: _customReadOrder,
+                onChanged: _isLoading
+                    ? null
+                    : (checked) {
+                        setState(() => _customReadOrder = checked ?? false);
+                      },
+              ),
+              if (!_customReadOrder)
+                Text(
+                  al.folderSettings_readOrderInheritedHint,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                )
+              else if (!_providersLoaded)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              else if (_providers.isEmpty)
+                Text(
+                  al.folderSettings_noProviders,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                )
+              else ...[
+                ..._readOrderProviderIds.map((id) {
+                  final provider = _providerById(id);
+                  final index = _readOrderProviderIds.indexOf(id);
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 12,
+                      child: Text(
+                        '${index + 1}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    title: Text(provider?.name ?? '#$id'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.arrow_upward),
+                          tooltip: al.folderSettings_moveUp,
+                          onPressed: _isLoading || index == 0
+                              ? null
+                              : () => _moveReadProvider(index, -1),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.arrow_downward),
+                          tooltip: al.folderSettings_moveDown,
+                          onPressed:
+                              _isLoading ||
+                                  index == _readOrderProviderIds.length - 1
+                              ? null
+                              : () => _moveReadProvider(index, 1),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                Text(
+                  al.folderSettings_readOrderHint,
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,

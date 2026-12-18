@@ -385,12 +385,15 @@ class FmRepository {
   /// [enableEncryption] 加密设置，null 表示从父文件夹继承
   /// [providerIds] 绑定的存储提供者（至少 1 个，须 ⊆ 管理员分配给自己的列表）；
   /// null/空表示不传 → 由后端继承父文件夹的绑定
+  /// [readProviderIds] 读取源优先顺序（非空时须 ⊆ 管理员分配列表）；
+  /// null/空表示不传 → 由后端继承父目录的读取顺序
   Future<ApiResult<CreateDirRespData>> createDir({
     required String name,
     required String parentId,
     bool? enableEncryption,
     int? maxHistories,
     List<int>? providerIds,
+    List<int>? readProviderIds,
   }) async {
     try {
       final req = CreateDirReq(
@@ -404,6 +407,9 @@ class FmRepository {
       }
       if (providerIds != null && providerIds.isNotEmpty) {
         req.providerIds.addAll(providerIds);
+      }
+      if (readProviderIds != null && readProviderIds.isNotEmpty) {
+        req.readProviderIds.addAll(readProviderIds);
       }
       final response = await _dio.post(
         '$_baseUrl/api/file/create-dir',
@@ -432,12 +438,17 @@ class FmRepository {
   /// 更新目录
   /// [providerIds] 非空时更新存储提供者绑定（至少 1 个，须 ⊆ 管理员分配列表）；
   /// null/空表示保持原绑定不变
+  /// [readProviderIds] 非空时更新读取源优先顺序（须 ⊆ 管理员分配列表）；
+  /// null/空表示保持原设置不变
+  /// [clearReadProviderIds] 为 true 时清空目录自身的读取顺序（恢复继承父目录/全局）
   Future<ApiResult<void>> updateDir({
     required String id,
     String? name,
     bool? enableEncryption,
     int? maxHistories,
     List<int>? providerIds,
+    List<int>? readProviderIds,
+    bool clearReadProviderIds = false,
   }) async {
     try {
       final req = UpdateDirReq()..id = id;
@@ -446,6 +457,12 @@ class FmRepository {
       if (maxHistories != null) req.maxHistories = maxHistories;
       if (providerIds != null && providerIds.isNotEmpty) {
         req.providerIds.addAll(providerIds);
+      }
+      if (readProviderIds != null && readProviderIds.isNotEmpty) {
+        req.readProviderIds.addAll(readProviderIds);
+      }
+      if (clearReadProviderIds) {
+        req.clearReadProviderIds = true;
       }
 
       final response = await _dio.post(

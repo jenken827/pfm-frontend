@@ -33,6 +33,7 @@ class _LoginPageState extends State<LoginPage> {
     final password = _passwordController.text;
     if (username.isEmpty || password.isEmpty || _isLoading) return;
 
+    final al = AppLocalizations.of(context);
     setState(() => _isLoading = true);
     try {
       final result = await FmRepository().loginWithPassword(
@@ -42,7 +43,7 @@ class _LoginPageState extends State<LoginPage> {
       if (!result.success || result.data == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(result.message ?? 'Login failed')),
+            SnackBar(content: Text(result.message ?? al.login_failed_generic)),
           );
         }
         return;
@@ -72,7 +73,7 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Login failed: $e')));
+        ).showSnackBar(SnackBar(content: Text(al.login_failed('$e'))));
       }
     } finally {
       if (mounted) {
@@ -174,7 +175,7 @@ class _LoginPageState extends State<LoginPage> {
 
                 // Subtitle
                 Text(
-                  'Sign in to continue',
+                  al.login_subtitle,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -269,7 +270,7 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Please configure file server first',
+                            al.login_serverRequired,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

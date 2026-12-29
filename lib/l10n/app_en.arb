@@ -321,9 +321,12 @@
     "login_notSet": "Not set",
     "login_username": "Username",
     "login_password": "Password",
+    "login_subtitle": "Sign in to continue",
+    "login_serverRequired": "Please configure file server first",
     "login_signIn": "Sign in",
     "login_signingIn": "Signing in...",
     "login_localHint": "Sign in with local account",
+    "login_failed_generic": "Login failed",
     "login_failed": "Login failed: {error}",
     "@login_failed": {
         "placeholders": {

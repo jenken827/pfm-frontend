@@ -472,9 +472,12 @@
     "login_notSet": "未设置",
     "login_username": "用户名",
     "login_password": "密码",
+    "login_subtitle": "登录以继续",
+    "login_serverRequired": "请先配置文件服务器",
     "login_signIn": "登录",
     "login_signingIn": "登录中...",
     "login_localHint": "使用服务器本地账号登录",
+    "login_failed_generic": "登录失败",
     "login_failed": "登录失败：{error}",
     "@login_failed": {
         "placeholders": {

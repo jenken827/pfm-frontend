@@ -1,7 +1,8 @@
 # 云坞（CloudDock）
 
-pfm 的 Flutter 客户端（Android / iOS / HarmonyOS NEXT / Windows / macOS / Linux），以及随客户端分发的
-BLAKE3 原生加速库。HarmonyOS 仅支持 NEXT 5.x 及以上（API 17+）；4.x 及更早系统请使用 Android APK。
+pfm 的 Flutter 客户端（Android / iOS / HarmonyOS NEXT / Windows / macOS / Linux），以及可选的
+BLAKE3 原生加速库；鸿蒙包内的 SQLite 使用单独编译的原生库。HarmonyOS 仅支持 NEXT 5.x 及以上
+（API 17+）；4.x 及更早系统请使用 Android APK。
 
 **Web 端不在本仓库**：浏览器用的那套界面由 `pfm` 后端内置（`server/webui/`，原生
 HTML/CSS/JS，`//go:embed` 打进二进制，没有构建步骤），和后端同一个仓库、同一次发布。
@@ -16,7 +17,7 @@ lib/            # 应用代码（blocs / pages / router / api / models …）
   api/          # HTTP 客户端与 proto3 JSON 编解码
   blocs/        # flutter_bloc 状态
   pages/        # 页面
-native/         # BLAKE3 的 Rust 实现（dart:ffi 加速，可选）
+native/         # BLAKE3 的 Rust 实现（dart:ffi 加速，可选）与 OHOS 用的 SQLite 源码
 test/           # widget / 单元测试
 android|ios|ohos|macos|linux|windows   # 各平台工程
 dev.sh          # 依赖 / 运行 / 构建 / 发布统一入口
@@ -47,7 +48,7 @@ puro flutter pub get          # 或 ./dev.sh get
 ./dev.sh build android    # 构建 APK；产物另拷一份到 release/
 ./dev.sh build ohos       # 构建 HarmonyOS HAP（需要 OHOS_FLUTTER / HarmonyOS SDK）
 ./dev.sh sign-ohos        # 给未签名 HAP 手动签名（需 ohos/.sign/ 下的 AGC 材料）
-./dev.sh native android   # 可选：构建 BLAKE3 原生库（host / android / android-multi / ohos）
+./dev.sh native android   # 可选：构建 BLAKE3 原生库（host / android / android-multi / ohos / sqlite-ohos）
 ./dev.sh all              # 依赖 → 代码生成 → 分析 → 构建
 ```
 
@@ -76,6 +77,9 @@ bash dev.sh build ohos
 - 可选的 BLAKE3 原生库用 `bash dev.sh native ohos` 或 `bash native/build_native.sh ohos`
   构建，需要已安装 `aarch64-unknown-linux-ohos` 的 Rust target；缺 Rust 或原生工具链时
   自动退回纯 Dart 哈希。
+- 鸿蒙 HAP 里的 SQLite 不使用 Dart `sqlite3` 包的预编译库（其把 OHOS 当成 Linux，下载的是
+  glibc 版本），而是用 `native/sqlite` 的源码经 OHOS LLVM 编译；`build ohos` 会在签名前替换进去。
+  详见 [`native/sqlite/README.md`](native/sqlite/README.md)。
 - 没有签名材料时做编译验证：`OHOS_CODESIGN=0 bash dev.sh build ohos`，产物在
   `build/ohos/hap/`，不能安装到真机。
 
@@ -107,9 +111,13 @@ bash dev.sh sign-ohos                    # 读取 ohos/.sign/manual-sign.json，
 
 `sign-ohos` 直接调用 SDK 的 `hap-sign-tool.jar`（默认按 `HOS_SDK_HOME` 查找，可用
 `OHOS_SIGN_TOOL` 覆盖）。签名前会校验 Profile 的 `bundle-name` 与 HAP 的 `bundleName`，
-不一致直接失败；Profile 是发布类型时会提示 `hdc` 通常只接受调试 Profile。也可以在
-DevEco Studio 中打开 `ohos/` 自动签名；DevEco 生成的 `ohos/.sign/sign-config.json5`
-密码字段是加密的，`sign-ohos` 不读取它。
+不一致直接失败；Profile 是发布类型时会提示 `hdc` 通常只接受调试 Profile。最终安装包请走
+`build ohos`（内部用 `OHOS_SIGN_CONFIG` 签名）或 `sign-ohos`：SQLite 替换发生在签名前，
+DevEco Studio 的自动签名不会执行这一步；`sign-ohos` 也不读取 DevEco 生成的加密
+`ohos/.sign/sign-config.json5`。
+
+`READ_IMAGEVIDEO` 是受限权限，Profile 的 `acls.allowed-acls` 必须包含它；否则 `hdc install`
+会在授权阶段以 `9568289` 失败。需要相册自动备份时，在 AGC 的调试 Profile 中加入该受限权限。
 
 ### 平台差异与已知限制
 
@@ -123,6 +131,12 @@ DevEco Studio 中打开 `ohos/` 自动签名；DevEco 生成的 `ohos/.sign/sign
 - 鸿蒙专用依赖：`flutter_secure_storage_ohos`、`url_launcher_ohos`、`webview_flutter_ohos`、
   `file_selector_harmonyos`、`share_plus_ohos`、`package_info_plus_harmonyos`、
   `path_provider` 的 OHOS 适配分支。
+- 鸿蒙安全存储统一通过 `lib/services/secure_storage.dart` 的 `AppSecureStorage`：上游
+  `flutter_secure_storage` 的 Dart 层选择平台时未覆盖 OHOS，因此鸿蒙实现直接使用
+  `flutter_secure_storage_ohos`，其它平台仍走上游。业务代码不要直接构造上游的
+  `FlutterSecureStorage`。
+- `sqlite3` 原生库：鸿蒙使用 `native/sqlite` 自编版本；Android / iOS / Linux / Windows / macOS
+  继续使用 `sqlite3` 包按平台下载的预编译库。
 - 兼容固定与本地补丁：`hive_ce_flutter` 固定 2.3.4、`talker_flutter` 固定 5.3.0（更新版本会
   引入未覆盖 OHOS 的 `material_ui`/`cupertino_ui`）；`third_party/flex_color_scheme` 给
   `TargetPlatform` switch 补默认分支；`third_party/file_selector_harmonyos` 修正大小写不一致的

@@ -3,11 +3,11 @@ import 'dart:math';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_ce_flutter/adapters.dart';
 import 'package:pfm_proto/native/file.pb.dart' show PhotoDateConfig;
 import 'package:pfm/services/album_backup_service.dart';
 import 'package:pfm/services/logger.dart';
+import 'package:pfm/services/secure_storage.dart';
 
 import '../models/models.dart';
 
@@ -59,7 +59,7 @@ class LocalStorage {
   bool get isLoggedIn => user != null && token != null;
 
   Future<void> _init() async {
-    const secureStorage = FlutterSecureStorage();
+    const secureStorage = AppSecureStorage();
 
     final encryptionKeyUint8List = await _loadEncryptionKey(secureStorage);
 
@@ -76,9 +76,7 @@ class LocalStorage {
   /// `%APPDATA%\<公司>\<产品>\`，产品名取自 exe 的版本信息），所以应用改名 /
   /// 换用户后可能读不到旧密钥；此时只能生成新的，旧 box 由
   /// [_openBoxResilient] 重置。
-  Future<List<int>> _loadEncryptionKey(
-    FlutterSecureStorage secureStorage,
-  ) async {
+  Future<List<int>> _loadEncryptionKey(AppSecureStorage secureStorage) async {
     final stored = await secureStorage.read(key: _localEncryptionKeyKey);
     if (stored != null) {
       try {

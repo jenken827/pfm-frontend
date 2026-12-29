@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# 构建 BLAKE3 原生库（Dart FFI 加速）。
+# 构建原生库：BLAKE3（Dart FFI 加速，可选）与 OHOS 用的 SQLite（必需）。
 #
 # 用法：
 #   bash native/build_native.sh                 # 宿主平台（本地 dev / 单测用）
 #   bash native/build_native.sh android         # Android arm64-v8a（发布用的 ABI）
 #   bash native/build_native.sh android-multi   # Android 四个 ABI 都编
-#   bash native/build_native.sh ohos            # HarmonyOS arm64-v8a
+#   bash native/build_native.sh ohos            # HarmonyOS arm64-v8a 的 BLAKE3
+#   bash native/build_native.sh sqlite-ohos     # HarmonyOS arm64-v8a 的 SQLite
 #   bash native/build_native.sh clean           # 清掉构建产物
 #
 # 约定：
@@ -205,6 +206,65 @@ build_ohos() {
     echo "✅ 鸿蒙 arm64 → $out/libpfm_blake3.so"
 }
 
+# 为 HarmonyOS 构建 SQLite。Dart sqlite3 包的 native-assets hook 在 OHOS 上
+# 会下载 glibc 版本（依赖 ld-linux），真机无法加载，所以源码放在 native/sqlite，
+# 这里用 OHOS LLVM 单独编译，构建 HAP 后替换打包进去的 libsqlite3.so。
+build_sqlite_ohos() {
+    local llvm clang src out readelf strip
+    if ! llvm="$(detect_ohos_llvm)"; then
+        die "找不到鸿蒙原生工具链：请设置 OHOS_NATIVE_HOME，或 HOS_SDK_HOME / OHOS_SDK_HOME / DEVECO_SDK_HOME"
+    fi
+    clang="$llvm/bin/aarch64-unknown-linux-ohos-clang"
+    [ -x "$clang" ] || die "找不到 clang：$clang"
+    src="$SCRIPT_DIR/sqlite/sqlite3.c"
+    [ -f "$src" ] || die "找不到 SQLite 源码：$src"
+    out="$FRONTEND_DIR/build/native/ohos-arm64"
+    mkdir -p "$out"
+    info "交叉编译 SQLite（OHOS arm64）..."
+    "$clang" -shared -fPIC -O2 \
+        -Wl,-soname,libsqlite3.so \
+        -Wl,-Bsymbolic -Wl,-z,relro,-z,noexecstack \
+        -ffunction-sections -fdata-sections -Wl,--gc-sections \
+        -DSQLITE_ENABLE_DBSTAT_VTAB \
+        -DSQLITE_ENABLE_FTS5 \
+        -DSQLITE_ENABLE_RTREE \
+        -DSQLITE_ENABLE_MATH_FUNCTIONS \
+        -DSQLITE_DQS=0 \
+        -DSQLITE_DEFAULT_MEMSTATUS=0 \
+        -DSQLITE_TEMP_STORE=2 \
+        -DSQLITE_MAX_EXPR_DEPTH=0 \
+        -DSQLITE_STRICT_SUBTYPE=1 \
+        -DSQLITE_OMIT_AUTHORIZATION \
+        -DSQLITE_OMIT_DECLTYPE \
+        -DSQLITE_OMIT_DEPRECATED \
+        -DSQLITE_OMIT_PROGRESS_CALLBACK \
+        -DSQLITE_OMIT_SHARED_CACHE \
+        -DSQLITE_OMIT_TCL_VARIABLE \
+        -DSQLITE_USE_ALLOCA \
+        -DSQLITE_ENABLE_SESSION \
+        -DSQLITE_ENABLE_PREUPDATE_HOOK \
+        -DSQLITE_UNTESTABLE \
+        -DSQLITE_HAVE_ISNAN \
+        -DSQLITE_HAVE_LOCALTIME_R \
+        -DSQLITE_HAVE_LOCALTIME_S \
+        -DSQLITE_HAVE_MALLOC_USABLE_SIZE \
+        -DSQLITE_HAVE_STRCHRNUL \
+        -o "$out/libsqlite3.so" "$src"
+
+    strip="$llvm/bin/llvm-strip"
+    if [ -x "$strip" ]; then
+        "$strip" --strip-unneeded "$out/libsqlite3.so"
+    fi
+
+    readelf="$llvm/bin/llvm-readelf"
+    if [ -x "$readelf" ]; then
+        if "$readelf" -d "$out/libsqlite3.so" | grep -Eq 'ld-linux|libc\.so\.6'; then
+            die "SQLite 仍依赖 glibc，检查工具链是否真的指向 OHOS"
+        fi
+    fi
+    echo "✅ 鸿蒙 SQLite → $out/libsqlite3.so"
+}
+
 clean_build() {
     info "清理原生构建产物..."
     rm -rf "$CRATE_DIR/target" "$FRONTEND_DIR/build/native" \
@@ -218,11 +278,12 @@ case "$ACTION" in
     android) build_android "${2:-arm64-v8a}" ;;
     android-multi) build_android "${2:-arm64-v8a armeabi-v7a x86_64}" ;;
     ohos) build_ohos ;;
+    sqlite-ohos) build_sqlite_ohos ;;
     clean) clean_build ;;
     -h | --help | help)
         sed -n '2,14p' "$0"
         ;;
     *)
-        die "未知动作：$ACTION（支持 host / android / android-multi / ohos / clean）"
+        die "未知动作：$ACTION（支持 host / android / android-multi / ohos / sqlite-ohos / clean）"
         ;;
 esac

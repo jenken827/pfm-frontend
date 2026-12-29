@@ -57,7 +57,8 @@ show_help() {
 环境变量:
   OHOS_FLUTTER       鸿蒙版 Flutter 的可执行文件路径（…/flutter_flutter/bin/flutter），
                      构建 / 运行 ohos 时必填；该 SDK 与 puro 管理的普通 Flutter 分开
-  OHOS_CODESIGN      设为 0 时跳过签名（仅编译验证，产物不能安装）
+  OHOS_CODESIGN      设为 0 时只产出未签名 HAP（仅编译验证，不能安装）；
+                     默认用 OHOS_SIGN_CONFIG 手动签名
   OHOS_SIGN_CONFIG   手动签名配置，默认 ohos/.sign/manual-sign.json
   OHOS_SIGN_TOOL     hap-sign-tool.jar 路径；默认取 HOS_SDK_HOME 下的 SDK
   HOS_SDK_HOME       HarmonyOS SDK 根目录（签名时用来查找 hap-sign-tool.jar）
@@ -68,6 +69,7 @@ show_help() {
   - 'add' 命令支持添加多个包，如: $0 add dio hive
   - 鸿蒙构建还需要 HarmonyOS SDK / ohpm / hvigor / hdc；本脚本只负责调用
     OHOS_FLUTTER 并整理产物，不替调用方安装 SDK
+  - 鸿蒙 HAP 会先用 native/sqlite 编译的 libsqlite3.so 替换 Dart 原生资产，再签名
 EOF
 }
 
@@ -513,6 +515,16 @@ ensure_blake3_native_ohos() {
     fi
 }
 
+# 为鸿蒙 HAP 编译 SQLite。不能像其它平台那样用 Dart native-assets 的预编译库：
+# 该 hook 把 OHOS 当作 Linux，下载的是 glibc 版本，真机加载会失败。
+ensure_ohos_sqlite() {
+    if [ ! -f "native/build_native.sh" ]; then
+        echo "❌ 错误: native/build_native.sh 不存在"
+        exit 1
+    fi
+    bash native/build_native.sh sqlite-ohos
+}
+
 # release 包必须用发布密钥签名。android/app/build.gradle.kts 在缺 key.properties 时会
 # 悄悄退回 debug 签名：构建照样成功，装到手机上却因为签名不同覆盖不了旧版本。
 # 这里在打包前挡一道。
@@ -804,14 +816,16 @@ build_ohos() {
     local VERSION="$2"
     local BUILD_NUMBER="$3"
 
-    local ABI_SUFFIX="$OHOS_TARGET_ABI"
-    local CODESIGN_ARGS=()
-    if [[ "$OHOS_CODESIGN" == "0" ]]; then
-        ABI_SUFFIX="${ABI_SUFFIX}-unsigned"
-        CODESIGN_ARGS=(--no-codesign)
-    fi
+    local OUTPUT_UNSIGNED="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}_${OHOS_TARGET_ABI}-unsigned.hap"
+    local OUTPUT_SIGNED="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}_${OHOS_TARGET_ABI}-signed.hap"
 
-    local OUTPUT_NAME="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}_${ABI_SUFFIX}.hap"
+    if [[ "$OHOS_CODESIGN" != "0" && ! -f "$OHOS_SIGN_CONFIG" ]]; then
+        echo "❌ 错误: 找不到签名配置: $OHOS_SIGN_CONFIG"
+        echo "   请按 README 的鸿蒙签名说明准备证书 / Profile 和 manual-sign.json"
+        echo "   或设置 OHOS_CODESIGN=0 只做未签名构建"
+        exit 1
+    fi
+    check_command python3
 
     echo "📦 构建 HarmonyOS HAP..."
     echo "版本信息: ${VERSION}_${BUILD_NUMBER}"
@@ -825,13 +839,15 @@ build_ohos() {
     # 一次显式解析依赖，失败时能在这里看清是哪个包的问题
     PUB_HOSTED_URL="$OHOS_PUB_HOSTED_URL" "$OHOS_FLUTTER" pub get
     ensure_blake3_native_ohos
+    ensure_ohos_sqlite
+    # SQLite 要在签名前替换，所以始终先生成未签名 HAP，再按需手工签名。
     "$OHOS_FLUTTER" build hap \
         --release \
         --no-tree-shake-icons \
         --no-pub \
+        --no-codesign \
         --target-platform "$OHOS_TARGET_ABI" \
-        --dart-define=PFM_BUILD="$BUILD_ID" \
-        "${CODESIGN_ARGS[@]}"
+        --dart-define=PFM_BUILD="$BUILD_ID"
 
     local HAP=""
     if compgen -G "build/ohos/hap/*.hap" > /dev/null; then
@@ -846,21 +862,24 @@ build_ohos() {
         exit 1
     fi
 
-    local BUILD_PATH="build/ohos/hap/$OUTPUT_NAME"
+    python3 tools/patch_ohos_sqlite.py \
+        --hap "$HAP" \
+        --lib build/native/ohos-arm64/libsqlite3.so
+
+    local BUILD_PATH="build/ohos/hap/$OUTPUT_UNSIGNED"
     mkdir -p build/ohos/hap
     cp "$HAP" "$BUILD_PATH"
 
-    echo "✅ $OUTPUT_NAME ($(du -h "$BUILD_PATH" | cut -f1))"
+    echo "✅ $OUTPUT_UNSIGNED ($(du -h "$BUILD_PATH" | cut -f1))"
     echo "📁 构建产物: $BUILD_PATH"
     if [[ "$OHOS_CODESIGN" == "0" ]]; then
         echo "⚠️  未签名产物，不能安装到真机；请用 $0 sign-ohos 手动签名"
     else
         mkdir -p release
-        cp "$HAP" "release/$OUTPUT_NAME"
-        echo "📦 交付包: release/$OUTPUT_NAME"
+        sign_ohos "$HAP" "release/$OUTPUT_SIGNED"
+        echo "📦 交付包: release/$OUTPUT_SIGNED"
     fi
 }
-
 # 用 AGC 证书 / Profile 给未签名 HAP 手动签名。
 # 密码只从 .sign/manual-sign.json 读取；不依赖 DevEco 的加密 sign-config.json5。
 sign_ohos() {

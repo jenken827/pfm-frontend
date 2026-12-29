@@ -489,6 +489,8 @@
     "settings_title": "设置",
     "settings_serverConfig": "服务器配置",
     "settings_currentUser": "当前用户",
+    "role_admin": "管理员",
+    "role_user": "普通用户",
     "settings_changeServerHint": "如需修改服务器配置，请先退出登录",
     "settings_appSettings": "应用设置",
     "settings_themeSetting": "主题设置",

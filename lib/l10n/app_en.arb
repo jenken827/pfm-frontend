@@ -338,6 +338,8 @@
     "settings_title": "Settings",
     "settings_serverConfig": "Server Configuration",
     "settings_currentUser": "Current User",
+    "role_admin": "Administrator",
+    "role_user": "User",
     "settings_changeServerHint": "Please log out first to change server settings",
     "settings_appSettings": "App Settings",
     "settings_themeSetting": "Theme",

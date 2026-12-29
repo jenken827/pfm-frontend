@@ -224,6 +224,11 @@ jobs:
           channel: stable
           cache: true
 
+      - name: 启用 Git 长路径
+        shell: bash
+        # path_provider 的 git 依赖里有多层超长路径，Windows 默认 core.longpaths=false 时 clone 会失败
+        run: git config --global core.longpaths true
+
       - name: 依赖与代码生成
         shell: bash
         run: |

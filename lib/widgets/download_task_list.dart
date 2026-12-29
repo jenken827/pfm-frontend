@@ -296,6 +296,17 @@ class _DownloadTaskItem extends StatelessWidget {
       return;
     }
 
+    // open_file 目前没有 HarmonyOS 平台实现（调用会 MissingPluginException）；
+    // 首版先给出明确提示，文件仍保留在应用沙箱内。
+    if (isOhos()) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(al.downloadTask_cannotOpenFile)),
+        );
+      }
+      return;
+    }
+
     if (task.localPath == null) return;
 
     final file = File(task.localPath!);

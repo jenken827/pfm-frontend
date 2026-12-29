@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "CloudDock: personal file manager client"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "CloudDock"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "CloudDock"
+    },
+    {
+      "name": "reason_read_image_video",
+      "value": "Used to back up photos from the album"
+    }
+  ]
+}

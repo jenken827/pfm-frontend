@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:pfm/api/api.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm_proto/native/enum.pb.dart' hide BackupFileStatus;
 import 'package:pfm_proto/native/file.pb.dart' show PhotoDateConfig;
 import 'package:pfm/services/services.dart';
+import 'package:pfm/utils/platform.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -225,16 +228,29 @@ class AlbumBackupService {
   /// 获取当前结果
   AlbumBackupResult get result => _result;
 
+  /// 相册备份只读不写：HarmonyOS 默认选项会同时申请 READ/WRITE_IMAGEVIDEO，
+  /// 这里只申请 READ，避免多余授权弹窗与写权限受限。
+  static const _permissionRequestOption = PermissionRequestOption(
+    ohosPermissions: ['ohos.permission.READ_IMAGEVIDEO'],
+  );
+
   /// 检查并请求相册权限
   ///
   /// [silent] 为 true 时只查询当前授权状态，**不弹**系统授权框（自动触发用，
   /// 避免冷启动就弹窗）；iOS「有限访问」也算有权限（能读到用户选中的资产）。
+  /// 鸿蒙没有 getPermissionState，退化为 requestPermissionExtend；权限未授予时
+  /// 仍可能弹窗，但只在自动备份已开启的情况下触发。
   Future<bool> requestPermission({bool silent = false}) async {
-    final permission = silent
+    // OHOS 的 photo_manager 没有实现 getPermissionState；只有在非鸿蒙上
+    // 才能静默查询。鸿蒙改走 requestPermissionExtend：已授权时不会弹窗，
+    // 权限被拒绝/收回时可能会重新询问（自动备份开启后才会走到这里）。
+    final permission = silent && !isOhos()
         ? await PhotoManager.getPermissionState(
-            requestOption: const PermissionRequestOption(),
+            requestOption: _permissionRequestOption,
           )
-        : await PhotoManager.requestPermissionExtend();
+        : await PhotoManager.requestPermissionExtend(
+            requestOption: _permissionRequestOption,
+          );
     if (permission.hasAccess) {
       return true;
     }
@@ -264,6 +280,9 @@ class AlbumBackupService {
 
   /// 检查网络状态
   Future<bool> _checkNetwork() async {
+    // connectivity_plus 目前没有 HarmonyOS 平台实现；跳过 WiFi/无网判定，
+    // 由系统网络管理兜底（备份任务自身会处理请求失败）。
+    if (isOhos()) return true;
     final connectivityResult = await _connectivity.checkConnectivity();
 
     if (connectivityResult.contains(ConnectivityResult.none)) {
@@ -397,11 +416,25 @@ class AlbumBackupService {
       for (int i = 0; i < photos.length; i++) {
         final photo = photos[i];
         try {
-          // 优先用 relativePath + title 构造路径（避免慢速 originFile 调用）
+          // 鸿蒙 photo_manager 的 originFile 返回媒体 URI（file://media/...），
+          // Dart 无法直接读；而且标题/相对路径也都是该 URI。改走 originBytes
+          // 把图片字节落到应用缓存，得到可读路径。首版鸿蒙只备份图片。
+          String? ohosFileName;
           String filePath;
           int fileSize;
 
-          if (photo.relativePath != null && photo.title != null) {
+          if (isOhos()) {
+            ohosFileName = _ohosAssetFileName(photo);
+            final tempFile = await _writeOhosPhotoToCache(photo, ohosFileName);
+            if (tempFile == null) {
+              _logger.warning('Cannot get bytes for photo: ${photo.id}');
+              failed++;
+              continue;
+            }
+            filePath = tempFile.path;
+            fileSize = await tempFile.length();
+          } else if (photo.relativePath != null && photo.title != null) {
+            // 优先用 relativePath + title 构造路径（避免慢速 originFile 调用）
             filePath = '${photo.relativePath}${photo.title}';
             // 尝试用 File 获取大小，失败则用 originFile
             try {
@@ -427,7 +460,8 @@ class AlbumBackupService {
             fileSize = await file.length();
           }
 
-          final fileName = photo.title ?? p.basename(filePath);
+          final fileName =
+              ohosFileName ?? photo.title ?? p.basename(filePath);
           final now = DateTime.now();
 
           // 解析拍摄时间，按"年/月"目录归档：
@@ -570,6 +604,53 @@ class AlbumBackupService {
     return null;
   }
 
+  /// 鸿蒙缓存目录名（上传成功后清理用，见 BackgroundService）。
+  static const ohosCacheDirName = 'pfm_album_backup';
+
+  /// 从鸿蒙媒体 URI 解析上传文件名。
+  String _ohosAssetFileName(AssetEntity photo) {
+    final raw = photo.title ?? photo.relativePath;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final segments = Uri.parse(raw).pathSegments;
+        for (var i = segments.length - 1; i >= 0; i--) {
+          if (segments[i].isNotEmpty) return segments[i];
+        }
+      } catch (_) {}
+      final base = p.basename(raw);
+      if (base.isNotEmpty && base != raw) return base;
+    }
+    final safeId = photo.id.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    if (safeId.isNotEmpty) return safeId;
+    return '${photo.createDateTime.millisecondsSinceEpoch}.jpg';
+  }
+
+  /// 鸿蒙 originFile 只有媒体 URI，用 originBytes 落到缓存换取可读路径。
+  ///
+  /// 图片可能较大，事件循环里逐张处理；临时文件上传完成后由
+  /// BackgroundService 删除。
+  Future<File?> _writeOhosPhotoToCache(
+    AssetEntity photo,
+    String fileName,
+  ) async {
+    try {
+      final bytes = await photo.getOriginBytes();
+      if (bytes == null) return null;
+      final root = await getTemporaryDirectory();
+      final dir = Directory('${root.path}/$ohosCacheDirName');
+      await dir.create(recursive: true);
+      final safeName = p.basename(fileName);
+      final file = File(
+        '${dir.path}/${const Uuid().v4()}_${safeName.isEmpty ? 'photo.jpg' : safeName}',
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      return file;
+    } catch (e) {
+      _logger.warning('Failed to cache OHOS photo: $e');
+      return null;
+    }
+  }
+
   /// 获取需要备份的照片列表
   /// [force] 为 true 时跳过已备份检查，返回所有照片
   Future<List<AssetEntity>> _getPhotosToBackup({bool force = false}) async {
@@ -588,7 +669,9 @@ class AlbumBackupService {
       // （All 一次 + 它所属相册一次），同一文件被建两条任务后并发上传，
       // 服务端会撞同名唯一索引/互删临时文件。
       albums = await PhotoManager.getAssetPathList(
-        type: _config.backupVideos ? RequestType.common : RequestType.image,
+        type: (_config.backupVideos && !isOhos())
+            ? RequestType.common
+            : RequestType.image,
         onlyAll: true,
         filterOption: filterOption,
       );
@@ -616,10 +699,7 @@ class AlbumBackupService {
     final allPhotos = <AssetEntity>[];
     final seenAssetIds = <String>{};
     for (final album in albums) {
-      final photos = await album.getAssetListRange(
-        start: 0,
-        end: await album.assetCountAsync,
-      );
+      final photos = await _getAlbumAssets(album);
       for (final photo in photos) {
         if (seenAssetIds.add(photo.id)) {
           allPhotos.add(photo);
@@ -655,6 +735,50 @@ class AlbumBackupService {
     return photosToBackup;
   }
 
+  /// 取一个相册里可读取的照片。
+  ///
+  /// 鸿蒙媒体库的相册计数可能包含当前应用无权读取的资源（例如未授予
+  /// READ_CLOUD_IMAGEVIDEO 时的纯云端照片），photo_manager 的 OHOS 实现又用
+  /// 这个计数逐条 getObjectByPosition，越界后整批失败（14000011）。
+  /// 能读到的资源仍是从 0 开始的一段前缀，所以失败后用二分查找确定可读范围，
+  /// 避免按单张逐个请求。正常设备走上面的整批查询，不进入这条路径。
+  Future<List<AssetEntity>> _getAlbumAssets(AssetPathEntity album) async {
+    final count = await album.assetCountAsync;
+    if (count <= 0) return const [];
+
+    try {
+      return await album.getAssetListRange(start: 0, end: count);
+    } on PlatformException catch (e) {
+      if (!isOhos() || e.code != '14000011') rethrow;
+      _logger.warning(
+        'Album reports $count asset(s), but the OHOS media library '
+        'cannot read the whole range: $e',
+      );
+    }
+
+    var low = 0;
+    var high = count;
+    while (high - low > 1) {
+      final mid = (low + high) ~/ 2;
+      try {
+        await album.getAssetListRange(start: 0, end: mid);
+        low = mid;
+      } on PlatformException catch (e) {
+        if (e.code != '14000011') rethrow;
+        high = mid;
+      }
+    }
+
+    if (low == 0) {
+      _logger.warning(
+        'Album reports $count asset(s), but none are readable; skipping',
+      );
+      return const [];
+    }
+    _logger.info('OHOS album readable range: 0-$low of reported $count');
+    return await album.getAssetListRange(start: 0, end: low);
+  }
+
   /// 更新状态
   void _updateStatus({
     AlbumBackupStatus? status,
@@ -688,7 +812,7 @@ class AlbumBackupService {
 /// 只在 Android / iOS 生效（桌面端没有相册备份页）；已经授权检测做到静默，
 /// 任何异常只写日志，绝不打断调用方流程。
 Future<void> triggerAlbumAutoBackup({Duration delay = Duration.zero}) async {
-  if (!Platform.isAndroid && !Platform.isIOS) return;
+  if (!isMobile()) return;
   if (delay > Duration.zero) {
     await Future.delayed(delay);
   }

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:pfm/api/api.dart';
+import 'package:pfm/utils/platform.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm_proto/native/enum.pbenum.dart' hide BackupFileStatus;
 import 'package:pfm/services/services.dart';
@@ -258,6 +260,9 @@ class BackgroundService {
           await _syncBackupRecordOnFailed(task);
         }
       }
+      if (task != null && task.status == UploadStatus.COMPLETED) {
+        await _cleanupOhosUploadCache(task);
+      }
     } catch (e, s) {
       _logger.error('Upload failed: $taskId', e, s);
       // 异常时确保状态更新为 FAILED，避免卡在 UPLOADING
@@ -327,6 +332,22 @@ class BackgroundService {
     } catch (e) {
       _logger.warning('Failed to sync backup record on failure: $e');
     }
+  }
+
+  /// 清理鸿蒙上传用的本地副本。
+  ///
+  /// 相册备份经 originBytes 落到缓存，文件选择器也会把选中的文件复制到
+  /// 缓存后再返回路径；上传成功后这些副本不再需要。失败/取消的任务保留，
+  /// 以便重试。
+  Future<void> _cleanupOhosUploadCache(UploadTaskRecord task) async {
+    if (!isOhos()) return;
+    final path = task.filepath;
+    final isAlbumCache = path.contains('/${AlbumBackupService.ohosCacheDirName}/');
+    final isPickerCache = path.contains('/file_selector-');
+    if (!isAlbumCache && !isPickerCache) return;
+    try {
+      await File(path).delete();
+    } catch (_) {}
   }
 
   /// 直接在主 Isolate 执行下载

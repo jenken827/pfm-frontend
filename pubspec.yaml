@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.0+20261218
+version: 1.5.1+20261229
 
 environment:
   # 统一 Flutter SDK 版本：所有 Flutter 项目共用同一个 SDK（当前 Flutter 3.47.6 /
@@ -40,24 +40,42 @@ dependencies:
   flutter_bloc: ^9.1.1
   flutter_form_builder: ^10.3.0+2
   form_builder_validators: ^11.3.0
-  hive_ce_flutter: ^2.3.4
+  # 2.4.0+ 引入的 material_ui / cupertino_ui 对 TargetPlatform 的 switch 未覆盖
+  # 鸿蒙，在 OHOS Flutter 上编译不过；2.3.4 仍用 Flutter 自带的 Material/Cupertino。
+  hive_ce_flutter: 2.3.4
   flutter_secure_storage: ^10.0.0
+  # 鸿蒙平台实现；其它平台构建时不注册
+  flutter_secure_storage_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_secure_storage.git
+      path: flutter_secure_storage_ohos
+      ref: 79fefc87cdd24da6a2e109857c6910782d192b9b
   intl: ^0.20.2
-  talker_flutter: ^5.1.15
+  # 5.4.0+ 引入的 material_ui / cupertino_ui 未覆盖 TargetPlatform.ohos，
+  # 鸿蒙构建编译不过；5.3.0 是该问题出现前的最后一个版本。
+  talker_flutter: 5.3.0
   flex_color_scheme: ^8.4.0
   get_it: ^9.2.1
   go_router: ^17.1.0
   url_launcher: ^6.3.2
+  # 鸿蒙平台实现；其它平台构建时不注册
+  url_launcher_ohos: ^6.3.0
   http: ^1.6.0
   dio: ^5.8.0
   crypto: ^3.0.7
   convert: ^3.1.2
   # 原生 BLAKE3 加速（dart:ffi 的 calloc/asTypedList）；没有原生库时退回纯 Dart
   ffi: ^2.1.4
-  file_picker: ^10.3.10
+  # 非鸿蒙平台沿用 file_picker（不把整个文件读进内存）；鸿蒙没有 file_picker 实现，
+  # 改用 file_selector + file_selector_harmonyos，只使用缓存副本路径。
+  file_picker: ^13.6.3
+  file_selector: ^1.1.0
+  file_selector_harmonyos: ^1.1.0
   jwt_decoder: ^2.0.1
   path: ^1.9.1
   webview_flutter: ^4.13.1
+  # 鸿蒙平台实现；其它平台构建时不注册
+  webview_flutter_ohos: ^3.15.0
   # 生成代码用 protobuf 6.1 的 $_createMessage（protoc_plugin 25.1.0），
   # 配 6.0.x 会编译不过，所以下限锁 6.1.0。
   protobuf: ^6.1.0
@@ -79,12 +97,16 @@ dependencies:
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
-  package_info_plus: ^9.0.1
+  package_info_plus: ^10.2.2
+  # 鸿蒙平台实现；其它平台构建时不注册
+  package_info_plus_harmonyos: ^10.2.2
   tray_manager: ^0.5.2
   window_manager: ^0.5.1
   flutter_contacts: ^2.1.0
   open_file: ^3.5.11
-  share_plus: ^12.0.2
+  # 13.x 的平台接口是 ^7，鸿蒙实现 share_plus_ohos 按 ^7 编写。
+  share_plus: ^13.3.1
+  share_plus_ohos: ^1.0.0
   exif: ^3.3.0
   # 纯 Dart 的 Markdown 解析（只解析成 AST，渲染由 widgets/markdown_view.dart 做）：
   # 文本/代码类文件走 Dart 原生预览，Markdown 需要结构化渲染而不是纯文本。
@@ -98,6 +120,20 @@ dependencies:
       url: https://github.com/jenken827/pfm-proto.git
       ref: v0.7.0
       path: dart
+
+dependency_overrides:
+  # 鸿蒙版 path_provider 实现来自 CPF fork；统一到同一 git 源。
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider
+      ref: provider-v2.1.5-ohos-1.0.0
+  # 8.4.0 的 TargetPlatform switch 未覆盖鸿蒙；third_party 下是补了 default 的副本。
+  flex_color_scheme:
+    path: third_party/flex_color_scheme
+  # 上游 FileSelectorUtil.ets 大小写不一致，Linux 上编译失败；third_party 下已更名。
+  file_selector_harmonyos:
+    path: third_party/file_selector_harmonyos
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "云坞：个人文件管理客户端"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "云坞"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "云坞"
+    },
+    {
+      "name": "reason_read_image_video",
+      "value": "用于备份相册中的照片"
+    }
+  ]
+}

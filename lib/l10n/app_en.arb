@@ -1,4 +1,4 @@
-﻿{
+{
     "@@locale": "en",
     "common_cancel": "Cancel",
     "common_confirm": "Confirm",
@@ -171,6 +171,7 @@
     "preview_audioPlay": "Audio playback",
     "preview_openExternalPlayer": "Open in external player",
     "preview_audioPlayHint": "Audio playback is under development, please use an external player",
+    "preview_videoUnsupportedOhos": "In-app video playback is not available on HarmonyOS yet; use an external player",
     "preview_buffering": "Buffering {percent}% · {speed}",
     "@preview_buffering": {
         "placeholders": {
@@ -320,9 +321,12 @@
     "login_notSet": "Not set",
     "login_username": "Username",
     "login_password": "Password",
+    "login_subtitle": "Sign in to continue",
+    "login_serverRequired": "Please configure file server first",
     "login_signIn": "Sign in",
     "login_signingIn": "Signing in...",
     "login_localHint": "Sign in with local account",
+    "login_failed_generic": "Login failed",
     "login_failed": "Login failed: {error}",
     "@login_failed": {
         "placeholders": {
@@ -334,6 +338,8 @@
     "settings_title": "Settings",
     "settings_serverConfig": "Server Configuration",
     "settings_currentUser": "Current User",
+    "role_admin": "Administrator",
+    "role_user": "User",
     "settings_changeServerHint": "Please log out first to change server settings",
     "settings_appSettings": "App Settings",
     "settings_themeSetting": "Theme",

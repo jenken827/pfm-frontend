@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
@@ -1147,14 +1148,17 @@ class _FileViewState extends State<_FileView> {
                 _pickAndUploadFiles(context);
               },
             ),
-            PfmDialogs.menuItem(
-              icon: Icons.folder_outlined,
-              title: al.file_uploadFolder,
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickAndUploadFolder(context);
-              },
-            ),
+            // 鸿蒙的目录选择器只返回授权 URI，Dart 无法按路径递归读取，
+            // 首版先隐藏整目录上传。
+            if (!isOhos())
+              PfmDialogs.menuItem(
+                icon: Icons.folder_outlined,
+                title: al.file_uploadFolder,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadFolder(context);
+                },
+              ),
             // 服务器代下：与上面的"本地内容"区分开
             const Divider(height: 1),
             PfmDialogs.menuItem(
@@ -1229,33 +1233,39 @@ class _FileViewState extends State<_FileView> {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      final result = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
-        withData: false,
-      );
+      final List<String> filePaths;
+      if (isOhos()) {
+        // 鸿蒙用 file_selector；它只返回缓存副本路径，避免整文件读入内存。
+        final result = await openFiles();
+        filePaths = result
+            .map((file) => file.path)
+            .where((path) => path.isNotEmpty)
+            .toList();
+      } else {
+        // 其它平台沿用 file_picker：不落字节，大文件不会整块进内存。
+        final result = await FilePicker.pickFiles();
+        filePaths = result
+            .map((file) => file.path)
+            .whereType<String>()
+            .where((path) => path.isNotEmpty)
+            .toList();
+      }
 
-      if (result != null && result.files.isNotEmpty && context.mounted) {
+      if (filePaths.isNotEmpty && context.mounted) {
         final state = context.read<FileBloc>().state;
         final parentId = state.currentDirId;
         final tags = tagsController.text.trim().isEmpty
             ? null
             : tagsController.text.trim();
 
-        final filePaths = result.files
-            .where((file) => file.path != null)
-            .map((file) => file.path!)
-            .toList();
-
-        if (filePaths.isNotEmpty) {
-          GetIt.I.get<TransferBloc>().add(
-            TransferAddBatchUploadEvent(
-              filePaths,
-              parentId,
-              tags: tags,
-              overwrite: overwrite,
-            ),
-          );
-        }
+        GetIt.I.get<TransferBloc>().add(
+          TransferAddBatchUploadEvent(
+            filePaths,
+            parentId,
+            tags: tags,
+            overwrite: overwrite,
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {
@@ -1272,7 +1282,10 @@ class _FileViewState extends State<_FileView> {
   Future<void> _pickAndUploadFolder(BuildContext context) async {
     final al = AppLocalizations.of(context);
     try {
-      final result = await FilePicker.platform.getDirectoryPath();
+      // 递归上传目录需要本地路径；file_picker 13 的 pickDirectory() 返回
+      // content:// URI，暂无法用于本流程（鸿蒙入口已隐藏）。
+      // ignore: deprecated_member_use
+      final result = await FilePicker.getDirectoryPath();
 
       if (result != null && context.mounted) {
         final state = context.read<FileBloc>().state;

@@ -224,38 +224,31 @@ class MainScaffold extends StatelessWidget {
     );
   }
 
-  /// 构建导航栏头部（Logo）
+  /// 构建导航栏头部（Logo + 应用名）
   Widget _buildNavHeader(BuildContext context) {
+    final al = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(PfmSpacing.xl),
       child: Row(
         children: [
-          Container(
+          Image.asset(
+            'assets/images/logo-mark.png',
             width: 36,
             height: 36,
-            decoration: BoxDecoration(
-              color: colorScheme.primary,
-              borderRadius: BorderRadius.circular(PfmRadius.md),
-            ),
-            child: const Center(
-              child: Text(
-                'P',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                ),
-              ),
-            ),
+            fit: BoxFit.contain,
           ),
           const SizedBox(width: PfmSpacing.md),
-          Text(
-            'PFM',
-            style: PfmTypography.titleLarge.copyWith(
-              color: colorScheme.onSurface,
-              letterSpacing: -0.3,
+          Expanded(
+            child: Text(
+              al.app_name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: PfmTypography.titleLarge.copyWith(
+                color: colorScheme.onSurface,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
         ],
@@ -359,6 +352,15 @@ class MainScaffold extends StatelessWidget {
     );
   }
 
+  /// 把内部角色码转成用户可读的角色名；未知角色原样显示。
+  String _roleLabel(AppLocalizations al, String role) {
+    return switch (role) {
+      'pfm_admin' => al.role_admin,
+      'pfm_user' => al.role_user,
+      _ => role,
+    };
+  }
+
   /// 构建用户信息区域
   Widget _buildNavUser(BuildContext context, ColorScheme colorScheme) {
     final al = AppLocalizations.of(context);
@@ -374,7 +376,8 @@ class MainScaffold extends StatelessWidget {
     if (user != null && user.email != null && user.email!.isNotEmpty) {
       subtitle = user.email!;
     } else if (user != null && user.roles.isNotEmpty) {
-      subtitle = user.roles.join(', ');
+      // 不把内部角色码（pfm_user / pfm_admin）直接展示给用户
+      subtitle = user.roles.map((role) => _roleLabel(al, role)).join(', ');
     }
     // 头像首字母：取显示名首个非空字符（大写），无用户时用图标
     final initial = displayName.isNotEmpty

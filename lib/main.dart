@@ -18,6 +18,7 @@ import 'services/services.dart';
 import 'package:pfm/services/recent_files_storage.dart';
 
 import 'utils/single_instance.dart';
+import 'utils/platform.dart';
 import 'router/router.dart';
 import 'app.dart';
 import 'startup_failure_app.dart';
@@ -71,8 +72,10 @@ Future<void> _bootstrap() async {
   }
   tick('single instance check');
 
-  // 初始化 MediaKit
-  MediaKit.ensureInitialized();
+  // 初始化 MediaKit（HarmonyOS 无 libmpv 后端，视频走外部播放器兜底）
+  if (!isOhos()) {
+    MediaKit.ensureInitialized();
+  }
   tick('mediaKit initialized');
 
   // 桌面平台初始化托盘和窗口管理

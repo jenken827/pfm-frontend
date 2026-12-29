@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/design/design_tokens.dart';
 import 'package:pfm/pages/files/folder_picker_page.dart';
 import 'package:pfm/services/album_backup_service.dart';
+import 'package:pfm/utils/platform.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// 相册自动备份设置页面
@@ -112,7 +111,7 @@ class _AlbumBackupPageState extends State<AlbumBackupPage> {
     }
 
     // 仅在移动端显示
-    if (!Platform.isAndroid && !Platform.isIOS) {
+    if (!isMobile()) {
       return Scaffold(
         appBar: AppBar(title: Text(al.albumBackup_title)),
         body: Center(child: Text(al.albumBackup_mobileOnly)),
@@ -163,29 +162,31 @@ class _AlbumBackupPageState extends State<AlbumBackupPage> {
             },
           ),
 
-          // WiFi 限制
-          SwitchListTile(
-            title: Text(al.albumBackup_wifiOnly),
-            subtitle: Text(al.albumBackup_wifiOnlyHint),
-            value: _config.wifiOnly,
-            onChanged: _config.enabled
-                ? (value) {
-                    _saveConfig(_config.copyWith(wifiOnly: value));
-                  }
-                : null,
-          ),
+          // WiFi 限制（首版鸿蒙没有网络类型检测，无法落实该限制）
+          if (!isOhos())
+            SwitchListTile(
+              title: Text(al.albumBackup_wifiOnly),
+              subtitle: Text(al.albumBackup_wifiOnlyHint),
+              value: _config.wifiOnly,
+              onChanged: _config.enabled
+                  ? (value) {
+                      _saveConfig(_config.copyWith(wifiOnly: value));
+                    }
+                  : null,
+            ),
 
-          // 备份视频
-          SwitchListTile(
-            title: Text(al.albumBackup_backupVideos),
-            subtitle: Text(al.albumBackup_backupVideosHint),
-            value: _config.backupVideos,
-            onChanged: _config.enabled
-                ? (value) {
-                    _saveConfig(_config.copyWith(backupVideos: value));
-                  }
-                : null,
-          ),
+          // 备份视频（首版鸿蒙只备份图片）
+          if (!isOhos())
+            SwitchListTile(
+              title: Text(al.albumBackup_backupVideos),
+              subtitle: Text(al.albumBackup_backupVideosHint),
+              value: _config.backupVideos,
+              onChanged: _config.enabled
+                  ? (value) {
+                      _saveConfig(_config.copyWith(backupVideos: value));
+                    }
+                  : null,
+            ),
 
           const Divider(),
 

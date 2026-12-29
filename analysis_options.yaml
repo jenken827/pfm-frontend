@@ -16,6 +16,8 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # 第三方补丁副本：不参与本项目的 lint（上游自身的废弃提示会淹没真实问题）
+    - third_party/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

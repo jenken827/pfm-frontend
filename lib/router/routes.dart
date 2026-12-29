@@ -224,38 +224,31 @@ class MainScaffold extends StatelessWidget {
     );
   }
 
-  /// 构建导航栏头部（Logo）
+  /// 构建导航栏头部（Logo + 应用名）
   Widget _buildNavHeader(BuildContext context) {
+    final al = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(PfmSpacing.xl),
       child: Row(
         children: [
-          Container(
+          Image.asset(
+            'assets/images/logo-mark.png',
             width: 36,
             height: 36,
-            decoration: BoxDecoration(
-              color: colorScheme.primary,
-              borderRadius: BorderRadius.circular(PfmRadius.md),
-            ),
-            child: const Center(
-              child: Text(
-                'P',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                ),
-              ),
-            ),
+            fit: BoxFit.contain,
           ),
           const SizedBox(width: PfmSpacing.md),
-          Text(
-            'PFM',
-            style: PfmTypography.titleLarge.copyWith(
-              color: colorScheme.onSurface,
-              letterSpacing: -0.3,
+          Expanded(
+            child: Text(
+              al.app_name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: PfmTypography.titleLarge.copyWith(
+                color: colorScheme.onSurface,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
         ],

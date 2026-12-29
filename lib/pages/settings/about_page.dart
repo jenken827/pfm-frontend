@@ -149,18 +149,11 @@ class _AboutPageState extends State<AboutPage> {
     return Center(
       child: Column(
         children: [
-          Container(
+          Image.asset(
+            'assets/images/logo-mark.png',
             width: 80,
             height: 80,
-            decoration: BoxDecoration(
-              color: PfmColors.primarySurface,
-              borderRadius: BorderRadius.circular(PfmRadius.xl),
-            ),
-            child: const Icon(
-              Icons.folder_outlined,
-              size: 40,
-              color: PfmColors.primary,
-            ),
+            fit: BoxFit.contain,
           ),
           const SizedBox(height: PfmSpacing.lg),
           Text(

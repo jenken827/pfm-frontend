@@ -154,11 +154,12 @@ class _LoginPageState extends State<LoginPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Logo / Icon
-                Icon(
-                  Icons.cloud_outlined,
-                  size: 80,
-                  color: colorScheme.primary,
+                // Logo
+                Image.asset(
+                  'assets/images/logo-mark.png',
+                  width: 80,
+                  height: 80,
+                  fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 24),
 

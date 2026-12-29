@@ -1,4 +1,4 @@
-﻿{
+{
     "@@locale": "zh",
     "common_cancel": "取消",
     "common_confirm": "确定",
@@ -245,6 +245,7 @@
     "preview_audioPlay": "音频播放",
     "preview_openExternalPlayer": "使用外部播放器打开",
     "preview_audioPlayHint": "音频播放功能开发中，暂可使用外部播放器打开",
+    "preview_videoUnsupportedOhos": "鸿蒙端暂不支持应用内视频播放，可使用外部播放器打开",
     "preview_buffering": "本地缓冲 {percent}% · 实测 {speed}",
     "@preview_buffering": {
         "placeholders": {

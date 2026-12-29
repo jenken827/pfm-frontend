@@ -16,6 +16,7 @@ import 'package:pfm/blocs/transfer_bloc/transfer_bloc.dart';
 import 'package:pfm/api/fm_repository.dart';
 import 'package:pfm/utils/download_dir.dart';
 import 'package:pfm/utils/file_utils.dart';
+import 'package:pfm/utils/platform.dart';
 import 'package:pfm/widgets/zoomable_image_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pfm/l10n/app_localizations.dart';
@@ -107,8 +108,8 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
     _currentPage = widget.initialIndex;
     _pageController = PageController(initialPage: _currentPage);
 
-    // 如果是视频，初始化播放器
-    if (_currentFile.type == FileType.VIDEO) {
+    // 如果是视频，初始化播放器（HarmonyOS 无 libmpv 后端，走外部播放器兜底）
+    if (_currentFile.type == FileType.VIDEO && !isOhos()) {
       _initializeVideoPlayer();
     }
   }
@@ -524,6 +525,38 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
 
   Widget _buildVideoPreview(BuildContext context) {
     final al = AppLocalizations.of(context);
+    // HarmonyOS 暂无 libmpv 后端：不创建 Player（会加载原生库失败），
+    // 改为提示并用外部播放器打开。
+    if (isOhos()) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.videocam_off_outlined,
+              size: 96,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                al.preview_videoUnsupportedOhos,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => _openInExternalPlayer(context),
+              icon: const Icon(Icons.open_in_new),
+              label: Text(al.preview_openExternalPlayer),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (!_isVideoInitialized || _videoController == null) {
       return const Center(child: CircularProgressIndicator());
     }

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:pfm/api/fm_repository.dart';
@@ -6,6 +9,7 @@ import 'package:pfm/design/design_tokens.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm/services/services.dart';
+import 'package:pfm/utils/platform.dart';
 
 /// 个人资料编辑页：修改用户名 / 邮箱 / 头像
 ///
@@ -52,12 +56,31 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   /// 选择并上传头像
   Future<void> _pickAndUploadAvatar() async {
     final al = AppLocalizations.of(context);
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: false,
-    );
-    final path = picked?.files.single.path;
-    if (path == null) return;
+    String? path;
+    if (isOhos()) {
+      final picked = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'image',
+            extensions: [
+              'jpg',
+              'jpeg',
+              'png',
+              'gif',
+              'webp',
+              'bmp',
+              'heic',
+              'heif',
+            ],
+          ),
+        ],
+      );
+      path = picked?.path;
+    } else {
+      final picked = await FilePicker.pickFile(type: FileType.image);
+      path = picked?.path;
+    }
+    if (path == null || path.isEmpty) return;
 
     setState(() => _uploadingAvatar = true);
     final result = await _repo.uploadAvatar(filePath: path);
@@ -67,6 +90,12 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     if (!result.success || result.data == null) {
       _toast(result.message ?? al.profile_avatarUploadFailed);
       return;
+    }
+    // 鸿蒙文件选择器会先把选中文件复制到应用缓存；头像上传成功后删掉副本。
+    if (isOhos() && path.contains('/file_selector-')) {
+      try {
+        await File(path).delete();
+      } catch (_) {}
     }
 
     // 服务端返回新的相对路径（带 ?v= 破缓存）

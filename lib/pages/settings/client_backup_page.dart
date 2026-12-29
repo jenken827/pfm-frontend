@@ -450,7 +450,9 @@ class _CreateClientBackupSheetState extends State<_CreateClientBackupSheet> {
   Future<void> _pickSourcePath() async {
     final al = AppLocalizations.of(context);
     if (isDesktop()) {
-      final path = await FilePicker.platform.getDirectoryPath(
+      // 客户端备份扫描目录需要本地路径；保留仍返回路径的旧 API。
+      // ignore: deprecated_member_use
+      final path = await FilePicker.getDirectoryPath(
         dialogTitle: al.clientBackup_selectSourceFolder,
       );
       if (path != null && mounted) {

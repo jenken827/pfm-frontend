@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -12,6 +10,7 @@ import 'package:pfm/router/router.dart';
 import 'package:pfm/services/services.dart';
 import 'package:pfm/design/design_tokens.dart';
 import 'package:pfm/design/components/components.dart';
+import 'package:pfm/utils/platform.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 /// 设置页面
@@ -74,13 +73,13 @@ class _SettingPageState extends State<SettingPage> {
     final isLoggedIn = ls.isLoggedIn;
 
     final screenWidth = MediaQuery.of(context).size.width;
-    final isMobile = screenWidth < PfmConstraints.mobileBreakpoint;
+    final isNarrow = screenWidth < PfmConstraints.mobileBreakpoint;
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? PfmSpacing.lg : PfmSpacing.xxxxl,
+            horizontal: isNarrow ? PfmSpacing.lg : PfmSpacing.xxxxl,
             vertical: PfmSpacing.xxl,
           ),
           children: [
@@ -244,7 +243,7 @@ class _SettingPageState extends State<SettingPage> {
                   // 客户端自动备份仅桌面端：移动端受分区存储限制，目录整树授权
                   // 被系统禁止(Download/Android/存储根)，无法可靠扫描本地目录，
                   // 故隐藏入口，移动端用户改为手动选择文件上传。
-                  if (!Platform.isAndroid && !Platform.isIOS) ...[
+                  if (isDesktop()) ...[
                     _SettingsTile(
                       icon: Icons.phone_android_outlined,
                       iconBackground: PfmColors.archiveSurface,
@@ -254,10 +253,9 @@ class _SettingPageState extends State<SettingPage> {
                       onTap: () => const ClientBackupRoute().push(context),
                     ),
                   ],
-                  // 相册备份仅移动端：用设备类型判断(Platform.isAndroid/isIOS)。
-                  // 不能复用上面的 isMobile(屏幕宽度<600)——大屏Android Pad
-                  // (如华为MatePad)宽度>600会被误判为桌面而隐藏入口
-                  if (Platform.isAndroid || Platform.isIOS) ...[
+                  // 相册备份仅移动端：用设备类型判断，不能复用屏幕宽度——大屏
+                  // 平板宽度>600 会被误判成桌面而隐藏入口。
+                  if (isMobile()) ...[
                     const Divider(height: 1, indent: 56),
                     _SettingsTile(
                       icon: Icons.photo_library_outlined,
@@ -267,29 +265,33 @@ class _SettingPageState extends State<SettingPage> {
                       subtitle: al.settings_albumBackupSubtitle,
                       onTap: () => const AlbumBackupRoute().push(context),
                     ),
-                    const Divider(height: 1, indent: 56),
-                    _SettingsTile(
-                      icon: Icons.contacts_outlined,
-                      iconBackground: PfmColors.documentSurface,
-                      iconColor: PfmColors.document,
-                      title: al.settings_contactBackup,
-                      subtitle: al.settings_contactBackupSubtitle,
-                      onTap: () => const ContactBackupRoute().push(context),
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    _SettingsTile(
-                      icon: Icons.sms_outlined,
-                      iconBackground: PfmColors.primarySurface,
-                      iconColor: PfmColors.primary,
-                      title: al.settings_deviceBackup,
-                      subtitle: al.settings_deviceBackupSubtitle,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const DeviceBackupPage(),
+                    // 通讯录与短信/通话备份依赖 Android/iOS 原生能力；
+                    // HarmonyOS 暂未接入对应插件，先隐藏入口。
+                    if (!isOhos()) ...[
+                      const Divider(height: 1, indent: 56),
+                      _SettingsTile(
+                        icon: Icons.contacts_outlined,
+                        iconBackground: PfmColors.documentSurface,
+                        iconColor: PfmColors.document,
+                        title: al.settings_contactBackup,
+                        subtitle: al.settings_contactBackupSubtitle,
+                        onTap: () => const ContactBackupRoute().push(context),
+                      ),
+                      const Divider(height: 1, indent: 56),
+                      _SettingsTile(
+                        icon: Icons.sms_outlined,
+                        iconBackground: PfmColors.primarySurface,
+                        iconColor: PfmColors.primary,
+                        title: al.settings_deviceBackup,
+                        subtitle: al.settings_deviceBackupSubtitle,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DeviceBackupPage(),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                   if (_isAdmin) ...[
                     const Divider(height: 1, indent: 56),

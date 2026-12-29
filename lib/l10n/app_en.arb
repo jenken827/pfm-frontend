@@ -1,4 +1,4 @@
-﻿{
+{
     "@@locale": "en",
     "common_cancel": "Cancel",
     "common_confirm": "Confirm",
@@ -171,6 +171,7 @@
     "preview_audioPlay": "Audio playback",
     "preview_openExternalPlayer": "Open in external player",
     "preview_audioPlayHint": "Audio playback is under development, please use an external player",
+    "preview_videoUnsupportedOhos": "In-app video playback is not available on HarmonyOS yet; use an external player",
     "preview_buffering": "Buffering {percent}% · {speed}",
     "@preview_buffering": {
         "placeholders": {

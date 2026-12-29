@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:pfm/utils/platform.dart';
 
 /// 原生 BLAKE3 后端的加载与调用（FFI 加速；加载不到时退回纯 Dart 实现）。
 ///
@@ -114,7 +115,7 @@ final class Blake3Native {
 
   /// 当前平台的原生库文件名；未构建的平台返回空（直接退回纯 Dart）。
   static List<String> _libraryNames() {
-    if (io.Platform.isAndroid || io.Platform.isLinux) {
+    if (io.Platform.isAndroid || io.Platform.isLinux || isOhos()) {
       return const ['libpfm_blake3.so'];
     }
     if (io.Platform.isWindows) {

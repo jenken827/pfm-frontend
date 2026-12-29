@@ -1,0 +1,10 @@
+# 三方插件目录中的本机依赖与编译产物
+**/oh_modules/
+**/build/
+**/.hvigor/
+**/.cxx/
+**/BuildProfile.ets
+**/oh-package-lock.json5
+
+# 随三方包源码发布的 Pigeon 生成物；根目录的 *.g.dart 会误伤，必须入库
+!file_selector_harmonyos/lib/src/file_selector_api.g.dart

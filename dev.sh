@@ -11,6 +11,8 @@ show_help() {
   get          获取 Flutter 依赖包
   add          添加 Flutter 依赖包（puro flutter pub add）
   run          运行 Flutter 应用（puro flutter run），可指定设备
+  run-ohos     用鸿蒙版 Flutter 运行应用（可指定设备）
+  sign-ohos    给未签名 HAP 手动签名（读取 ohos/.sign/manual-sign.json）
   clean        清理 Flutter 构建缓存
   icon         执行 flutter_launcher_icons 图标生成
   splash       执行 flutter_native_splash 启动页生成
@@ -29,6 +31,7 @@ show_help() {
   macos        构建 macOS 应用
   linux        构建 Linux 应用
   web          构建 Web 应用
+  ohos         构建 HarmonyOS HAP（需设置 OHOS_FLUTTER）
   apk          Android APK 的别名
   appbundle    构建 Android App Bundle
 
@@ -38,25 +41,51 @@ show_help() {
   $0 run                     # 运行应用（默认设备）
   $0 run windows             # 运行应用（Windows设备）
   $0 run chrome              # 运行应用（Chrome浏览器）
+  $0 run-ohos                # 用鸿蒙版 Flutter 运行
   $0 icon                    # 只生成应用图标
   $0 splash                  # 只生成启动页
   $0 build_runner            # 只运行代码生成
   $0 build android           # 只构建 Android APK
   $0 build windows           # 只构建 Windows 应用
   $0 build apk               # 构建Android APK（apk是android的别名）
+  $0 build ohos              # 构建 HarmonyOS HAP（需 OHOS_FLUTTER）
+  $0 sign-ohos               # 给未签名 HAP 手动签名
   $0 all android             # 执行所有任务并构建 Android APK
   $0 all                     # 执行所有任务（默认构建 Android APK）
   $0                         # 默认执行所有任务
+
+环境变量:
+  OHOS_FLUTTER       鸿蒙版 Flutter 的可执行文件路径（…/flutter_flutter/bin/flutter），
+                     构建 / 运行 ohos 时必填；该 SDK 与 puro 管理的普通 Flutter 分开
+  OHOS_CODESIGN      设为 0 时跳过签名（仅编译验证，产物不能安装）
+  OHOS_SIGN_CONFIG   手动签名配置，默认 ohos/.sign/manual-sign.json
+  OHOS_SIGN_TOOL     hap-sign-tool.jar 路径；默认取 HOS_SDK_HOME 下的 SDK
+  HOS_SDK_HOME       HarmonyOS SDK 根目录（签名时用来查找 hap-sign-tool.jar）
 
 注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
   - 如果不指定平台，默认构建 Android APK
   - 'add' 命令支持添加多个包，如: $0 add dio hive
+  - 鸿蒙构建还需要 HarmonyOS SDK / ohpm / hvigor / hdc；本脚本只负责调用
+    OHOS_FLUTTER 并整理产物，不替调用方安装 SDK
 EOF
 }
 
 # 构建标识：<构建日期>-<短 commit>，构建期注入 About 页（源码里不放占位符）
 BUILD_ID="$(date +%Y%m%d)-$(git rev-parse --short=8 HEAD 2>/dev/null || echo unknown)"
+
+# 鸿蒙构建用的 OHOS Flutter。普通 Flutter 不包含 ohos 目标，必须单独指定。
+# 不设默认值：SDK 路径属于本机环境信息，调用方通过 OHOS_FLUTTER 传入。
+OHOS_FLUTTER="${OHOS_FLUTTER:-}"
+OHOS_TARGET_ABI="ohos-arm64"
+OHOS_CODESIGN="${OHOS_CODESIGN:-1}"
+OHOS_SIGN_CONFIG="${OHOS_SIGN_CONFIG:-ohos/.sign/manual-sign.json}"
+OHOS_SIGN_TOOL="${OHOS_SIGN_TOOL:-}"
+# 与普通 Flutter 共用 pubspec.lock：解析依赖时统一用 pub.dev（锁文件里记录的源），
+# 避免普通 Flutter 与鸿蒙 Flutter 因 PUB_HOSTED_URL 不同而反复重写锁文件。
+OHOS_PUB_HOSTED_URL="${OHOS_PUB_HOSTED_URL:-https://pub.dev}"
+# flutter build hap 会把 pubspec 版本写进 AppScope/app.json5，构建前备份、结束后还原
+OHOS_APP_JSON_BACKUP=""
 
 
 # 检查必要的命令是否存在
@@ -82,6 +111,26 @@ check_flutter_commands() {
 
     if ! puro dart --version &> /dev/null; then
         echo "❌ 错误: puro dart 不可用，请确保Puro已正确配置Dart"
+        exit 1
+    fi
+}
+
+# 检查鸿蒙版 Flutter
+#
+# 普通 Flutter 没有 ohos 目标；这里只认调用方给的 OHOS_FLUTTER，
+# 不猜机器路径，也不替调用方安装 HarmonyOS SDK。
+check_ohos_flutter() {
+    if [[ -z "$OHOS_FLUTTER" ]]; then
+        echo "❌ 错误: 未设置 OHOS_FLUTTER，请指向鸿蒙版 Flutter 的 bin/flutter"
+        echo "   例如: OHOS_FLUTTER=/path/to/flutter_flutter/bin/flutter bash dev.sh build ohos"
+        exit 1
+    fi
+    if [[ ! -x "$OHOS_FLUTTER" ]]; then
+        echo "❌ 错误: OHOS_FLUTTER 不可执行: $OHOS_FLUTTER"
+        exit 1
+    fi
+    if ! "$OHOS_FLUTTER" --version &> /dev/null; then
+        echo "❌ 错误: OHOS_FLUTTER 无法运行: $OHOS_FLUTTER"
         exit 1
     fi
 }
@@ -178,6 +227,25 @@ restore_build_number() {
     fi
 }
 
+# 备份鸿蒙 app.json5：
+# flutter build hap 会把 pubspec 的版本写进 AppScope/app.json5（并重排成严格 JSON），
+# 构建后必须还原，否则每次构建都会把日期构建号留在仓库里。
+backup_ohos_app_json() {
+    if [[ ! -f "ohos/AppScope/app.json5" ]]; then
+        return 0
+    fi
+    OHOS_APP_JSON_BACKUP="$(mktemp "${TMPDIR:-/tmp}/pfm-app-json.XXXXXX")"
+    cp -p "ohos/AppScope/app.json5" "$OHOS_APP_JSON_BACKUP"
+}
+
+restore_ohos_app_json() {
+    if [[ -n "$OHOS_APP_JSON_BACKUP" && -f "$OHOS_APP_JSON_BACKUP" ]]; then
+        cp -p "$OHOS_APP_JSON_BACKUP" "ohos/AppScope/app.json5"
+        rm -f "$OHOS_APP_JSON_BACKUP"
+        OHOS_APP_JSON_BACKUP=""
+    fi
+}
+
 # 生成应用图标
 generate_icons() {
     echo "🎨 生成应用图标..."
@@ -249,9 +317,12 @@ run_flutter_build() {
         web)
             build_web "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
+        ohos)
+            build_ohos "$ARTIFACT_NAME" "$VERSION" "$BUILD_NUMBER"
+            ;;
         *)
             echo "❌ 错误: 不支持的平台 '$PLATFORM'"
-            echo "支持的平台: android, apk, appbundle, ios, windows, macos, linux, web"
+            echo "支持的平台: android, apk, appbundle, ios, windows, macos, linux, web, ohos"
             exit 1
             ;;
     esac
@@ -428,6 +499,17 @@ ensure_blake3_native_android() {
     fi
     if ! bash native/build_native.sh android "${PFM_BLAKE3_ABIS:-arm64-v8a}"; then
         echo "⚠️ 未生成原生 BLAKE3 库，本包使用纯 Dart 哈希（功能不受影响）"
+    fi
+}
+
+# 构建 BLAKE3 原生库（鸿蒙）。可选加速：缺 Rust / 鸿蒙原生工具链时只警告，
+# App 会退回纯 Dart 哈希，功能不受影响。
+ensure_blake3_native_ohos() {
+    if [ ! -f "native/build_native.sh" ]; then
+        return 0
+    fi
+    if ! bash native/build_native.sh ohos; then
+        echo "⚠️ 未生成鸿蒙原生 BLAKE3 库，本包使用纯 Dart 哈希（功能不受影响）"
     fi
 }
 
@@ -716,6 +798,100 @@ build_web() {
     fi
 }
 
+# 构建鸿蒙 HAP
+build_ohos() {
+    local ARTIFACT_NAME="$1"
+    local VERSION="$2"
+    local BUILD_NUMBER="$3"
+
+    local ABI_SUFFIX="$OHOS_TARGET_ABI"
+    local CODESIGN_ARGS=()
+    if [[ "$OHOS_CODESIGN" == "0" ]]; then
+        ABI_SUFFIX="${ABI_SUFFIX}-unsigned"
+        CODESIGN_ARGS=(--no-codesign)
+    fi
+
+    local OUTPUT_NAME="${ARTIFACT_NAME}_${VERSION}_${BUILD_NUMBER}_${ABI_SUFFIX}.hap"
+
+    echo "📦 构建 HarmonyOS HAP..."
+    echo "版本信息: ${VERSION}_${BUILD_NUMBER}"
+    echo "目标 ABI: ${OHOS_TARGET_ABI}"
+    echo "OHOS Flutter: ${OHOS_FLUTTER}"
+
+    # 清掉上一轮产物，避免构建未更新时误打包旧 HAP
+    rm -f build/ohos/hap/*.hap
+    rm -f ohos/entry/build/default/outputs/default/entry-default-*.hap
+
+    # 一次显式解析依赖，失败时能在这里看清是哪个包的问题
+    PUB_HOSTED_URL="$OHOS_PUB_HOSTED_URL" "$OHOS_FLUTTER" pub get
+    ensure_blake3_native_ohos
+    "$OHOS_FLUTTER" build hap \
+        --release \
+        --no-tree-shake-icons \
+        --no-pub \
+        --target-platform "$OHOS_TARGET_ABI" \
+        --dart-define=PFM_BUILD="$BUILD_ID" \
+        "${CODESIGN_ARGS[@]}"
+
+    local HAP=""
+    if compgen -G "build/ohos/hap/*.hap" > /dev/null; then
+        HAP="$(ls -t build/ohos/hap/*.hap | head -n 1)"
+    elif compgen -G "ohos/entry/build/default/outputs/default/*.hap" > /dev/null; then
+        HAP="$(ls -t ohos/entry/build/default/outputs/default/*.hap | head -n 1)"
+    fi
+
+    if [[ -z "$HAP" || ! -f "$HAP" ]]; then
+        echo "❌ HAP 构建失败，未找到输出文件"
+        find build/ohos ohos -type f -name '*.hap' 2>/dev/null | head -5
+        exit 1
+    fi
+
+    local BUILD_PATH="build/ohos/hap/$OUTPUT_NAME"
+    mkdir -p build/ohos/hap
+    cp "$HAP" "$BUILD_PATH"
+
+    echo "✅ $OUTPUT_NAME ($(du -h "$BUILD_PATH" | cut -f1))"
+    echo "📁 构建产物: $BUILD_PATH"
+    if [[ "$OHOS_CODESIGN" == "0" ]]; then
+        echo "⚠️  未签名产物，不能安装到真机；请用 $0 sign-ohos 手动签名"
+    else
+        mkdir -p release
+        cp "$HAP" "release/$OUTPUT_NAME"
+        echo "📦 交付包: release/$OUTPUT_NAME"
+    fi
+}
+
+# 用 AGC 证书 / Profile 给未签名 HAP 手动签名。
+# 密码只从 .sign/manual-sign.json 读取；不依赖 DevEco 的加密 sign-config.json5。
+sign_ohos() {
+    local HAP="${1:-}"
+    if [[ -z "$HAP" ]]; then
+        HAP="$(ls -t build/ohos/hap/*-unsigned.hap 2>/dev/null | head -n 1 || true)"
+    fi
+    if [[ -z "$HAP" || ! -f "$HAP" ]]; then
+        echo "❌ 错误: 未找到未签名 HAP，请先执行 OHOS_CODESIGN=0 bash dev.sh build ohos"
+        exit 1
+    fi
+    if [[ ! -f "$OHOS_SIGN_CONFIG" ]]; then
+        echo "❌ 错误: 找不到签名配置: $OHOS_SIGN_CONFIG"
+        echo "   请按 README 的鸿蒙签名说明准备 certificate/profile 和 manual-sign.json"
+        exit 1
+    fi
+    check_command python3
+
+    local OUT="${2:-}"
+    if [[ -z "$OUT" ]]; then
+        mkdir -p release
+        OUT="release/$(basename "$HAP" | sed 's/-unsigned\.hap$/-signed.hap/')"
+    fi
+
+    local SIGN_ARGS=(--config "$OHOS_SIGN_CONFIG" --hap "$HAP" --out "$OUT")
+    if [[ -n "$OHOS_SIGN_TOOL" ]]; then
+        SIGN_ARGS+=(--sign-tool "$OHOS_SIGN_TOOL")
+    fi
+    python3 tools/sign_ohos.py "${SIGN_ARGS[@]}"
+}
+
 # 获取参数
 ACTION="${1:-all}"
 PLATFORM="${2:-android}"  # 默认平台为 android
@@ -747,6 +923,21 @@ case "$ACTION" in
             echo "🚀 运行 Flutter 应用..."
             puro flutter run --dart-define=PFM_BUILD="$BUILD_ID"
         fi
+        ;;
+
+    run-ohos)
+        check_ohos_flutter
+        if [[ -n "${2:-}" ]]; then
+            echo "🚀 运行鸿蒙应用（设备: $2）..."
+            PUB_HOSTED_URL="$OHOS_PUB_HOSTED_URL" "$OHOS_FLUTTER" run -d "$2" --dart-define=PFM_BUILD="$BUILD_ID"
+        else
+            echo "🚀 运行鸿蒙应用..."
+            PUB_HOSTED_URL="$OHOS_PUB_HOSTED_URL" "$OHOS_FLUTTER" run --dart-define=PFM_BUILD="$BUILD_ID"
+        fi
+        ;;
+
+    sign-ohos)
+        sign_ohos "${2:-}" "${3:-}"
         ;;
 
     clean)
@@ -805,27 +996,41 @@ case "$ACTION" in
         ;;
 
     build)
-        check_flutter_commands
+        if [[ "$PLATFORM" == "ohos" ]]; then
+            check_ohos_flutter
+        else
+            check_flutter_commands
+        fi
+        # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
+        trap 'restore_build_number; restore_ohos_app_json' EXIT
+        backup_ohos_app_json
         update_build_number
-        puro flutter pub get
-        # 构建失败也要恢复文件，用 trap 确保清理
-        trap 'restore_build_number' EXIT
+        # 鸿蒙构建由 build_ohos 内部用 OHOS Flutter 解析依赖
+        if [[ "$PLATFORM" != "ohos" ]]; then
+            puro flutter pub get
+        fi
         run_flutter_build "$PLATFORM"
         restore_build_number
+        restore_ohos_app_json
         trap - EXIT
         ;;
 
     all|"")
         check_flutter_commands
+        if [[ "$PLATFORM" == "ohos" ]]; then
+            check_ohos_flutter
+        fi
+        # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
+        trap 'restore_build_number; restore_ohos_app_json' EXIT
+        backup_ohos_app_json
         update_build_number
         puro flutter pub get
         generate_icons
         generate_splash
         run_build_runner
-        # 构建失败也要恢复文件，用 trap 确保清理
-        trap 'restore_build_number' EXIT
         run_flutter_build "$PLATFORM"
         restore_build_number
+        restore_ohos_app_json
         trap - EXIT
         echo "✅ 所有构建任务已完成！"
         ;;

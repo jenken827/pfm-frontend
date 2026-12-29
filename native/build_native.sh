@@ -5,11 +5,13 @@
 #   bash native/build_native.sh                 # 宿主平台（本地 dev / 单测用）
 #   bash native/build_native.sh android         # Android arm64-v8a（发布用的 ABI）
 #   bash native/build_native.sh android-multi   # Android 四个 ABI 都编
+#   bash native/build_native.sh ohos            # HarmonyOS arm64-v8a
 #   bash native/build_native.sh clean           # 清掉构建产物
 #
 # 约定：
 # * 不写死任何本机路径：NDK 从 ANDROID_NDK_HOME / ANDROID_NDK_ROOT /
-#   $ANDROID_SDK_ROOT/ndk 推导，取版本号最大的一个。
+#   $ANDROID_SDK_ROOT/ndk 推导，取版本号最大的一个；鸿蒙原生工具链从
+#   OHOS_NATIVE_HOME 或 HOS_SDK_HOME / OHOS_SDK_HOME / DEVECO_SDK_HOME 推导。
 # * 产物只落在 .gitignore 覆盖的目录里（target/、android jniLibs/、build/native/），
 #   **不要**把 .so 提交进仓库。
 # * 失败就非零退出：调用方（flutter build android）只把它当可选加速，
@@ -144,10 +146,70 @@ build_android() {
     done
 }
 
+# 找到鸿蒙 LLVM 工具链目录（包含 bin/aarch64-unknown-linux-ohos-clang）。
+detect_ohos_llvm() {
+    local native candidate sdk
+    for native in "${OHOS_NATIVE_HOME:-}"; do
+        if [ -n "$native" ]; then
+            for candidate in "$native/llvm" "$native/toolchains/llvm"; do
+                if [ -x "$candidate/bin/aarch64-unknown-linux-ohos-clang" ]; then
+                    echo "$candidate"
+                    return 0
+                fi
+            done
+        fi
+    done
+    for sdk in "${HOS_SDK_HOME:-}" "${OHOS_SDK_HOME:-}" "${DEVECO_SDK_HOME:-}"; do
+        [ -n "$sdk" ] || continue
+        for native in "$sdk/default/openharmony/native" "$sdk/openharmony/native" \
+            "$sdk/default/hms/native" "$sdk"; do
+            for candidate in "$native/llvm" "$native/toolchains/llvm"; do
+                if [ -x "$candidate/bin/aarch64-unknown-linux-ohos-clang" ]; then
+                    echo "$candidate"
+                    return 0
+                fi
+            done
+        done
+    done
+    return 1
+}
+
+build_ohos() {
+    require_cargo
+    local llvm clang
+    if ! llvm="$(detect_ohos_llvm)"; then
+        die "找不到鸿蒙原生工具链：请设置 OHOS_NATIVE_HOME，或 HOS_SDK_HOME / OHOS_SDK_HOME / DEVECO_SDK_HOME"
+    fi
+    clang="$llvm/bin/aarch64-unknown-linux-ohos-clang"
+    local triple="aarch64-unknown-linux-ohos"
+    if ! rustup target list --installed 2>/dev/null | grep -qx "$triple"; then
+        die "缺少 Rust target：rustup target add $triple"
+    fi
+    info "交叉编译鸿蒙 arm64（$triple）..."
+    # blake3 会用 cc 编 C/汇编内核，CC / AR / RANLIB 都要指到 OHOS LLVM。
+    (
+        cd "$CRATE_DIR"
+        env \
+            CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER="$clang" \
+            "CC_$triple=$clang" \
+            "AR_$triple=$llvm/bin/llvm-ar" \
+            "RANLIB_$triple=$llvm/bin/llvm-ranlib" \
+            cargo build --release --target "$triple"
+    )
+    local out="$FRONTEND_DIR/ohos/entry/libs/arm64-v8a"
+    mkdir -p "$out"
+    cp "$CRATE_DIR/target/$triple/release/libpfm_blake3.so" "$out/"
+    if [ -x "$llvm/bin/llvm-strip" ]; then
+        "$llvm/bin/llvm-strip" --strip-unneeded "$out/libpfm_blake3.so"
+    fi
+    echo "✅ 鸿蒙 arm64 → $out/libpfm_blake3.so"
+}
+
 clean_build() {
     info "清理原生构建产物..."
     rm -rf "$CRATE_DIR/target" "$FRONTEND_DIR/build/native" \
         "$FRONTEND_DIR/android/app/src/main/jniLibs"
+    rm -f "$FRONTEND_DIR/ohos/entry/libs/arm64-v8a/libpfm_blake3.so"
     echo "✅ 已清理"
 }
 
@@ -155,11 +217,12 @@ case "$ACTION" in
     host) build_host ;;
     android) build_android "${2:-arm64-v8a}" ;;
     android-multi) build_android "${2:-arm64-v8a armeabi-v7a x86_64}" ;;
+    ohos) build_ohos ;;
     clean) clean_build ;;
     -h | --help | help)
-        sed -n '2,12p' "$0"
+        sed -n '2,14p' "$0"
         ;;
     *)
-        die "未知动作：$ACTION（支持 host / android / android-multi / clean）"
+        die "未知动作：$ACTION（支持 host / android / android-multi / ohos / clean）"
         ;;
 esac

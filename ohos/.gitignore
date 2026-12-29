@@ -1,0 +1,33 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+# 签名材料（证书、Profile、签名配置）由 DevEco Studio 在本机生成，不入库
+/.sign
+# 签名材料不得放进版本库（即使误放到 .sign 外）
+*.p12
+*.cer
+*.p7b
+*.csr
+*.jks
+*.keystore
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+**/BuildProfile.ets
+**/oh-package-lock.json5
+/package.json
+/package-lock.json
+
+**/src/main/resources/rawfile/flutter_assets/
+**/libs/**/libapp.so
+**/libs/**/libflutter.so
+**/libs/**/libvmservice_snapshot.so
+# 原生依赖（如 sqlite3 的 native assets）由构建生成，不入库
+**/libs/**/*.so
+# 依赖打包生成的 HAR 不随应用源码入库
+**/*.har

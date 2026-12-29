@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -237,8 +238,13 @@ class AlbumBackupService {
   ///
   /// [silent] 为 true 时只查询当前授权状态，**不弹**系统授权框（自动触发用，
   /// 避免冷启动就弹窗）；iOS「有限访问」也算有权限（能读到用户选中的资产）。
+  /// 鸿蒙没有 getPermissionState，退化为 requestPermissionExtend；权限未授予时
+  /// 仍可能弹窗，但只在自动备份已开启的情况下触发。
   Future<bool> requestPermission({bool silent = false}) async {
-    final permission = silent
+    // OHOS 的 photo_manager 没有实现 getPermissionState；只有在非鸿蒙上
+    // 才能静默查询。鸿蒙改走 requestPermissionExtend：已授权时不会弹窗，
+    // 权限被拒绝/收回时可能会重新询问（自动备份开启后才会走到这里）。
+    final permission = silent && !isOhos()
         ? await PhotoManager.getPermissionState(
             requestOption: _permissionRequestOption,
           )
@@ -693,10 +699,7 @@ class AlbumBackupService {
     final allPhotos = <AssetEntity>[];
     final seenAssetIds = <String>{};
     for (final album in albums) {
-      final photos = await album.getAssetListRange(
-        start: 0,
-        end: await album.assetCountAsync,
-      );
+      final photos = await _getAlbumAssets(album);
       for (final photo in photos) {
         if (seenAssetIds.add(photo.id)) {
           allPhotos.add(photo);
@@ -730,6 +733,50 @@ class AlbumBackupService {
         .toList();
 
     return photosToBackup;
+  }
+
+  /// 取一个相册里可读取的照片。
+  ///
+  /// 鸿蒙媒体库的相册计数可能包含当前应用无权读取的资源（例如未授予
+  /// READ_CLOUD_IMAGEVIDEO 时的纯云端照片），photo_manager 的 OHOS 实现又用
+  /// 这个计数逐条 getObjectByPosition，越界后整批失败（14000011）。
+  /// 能读到的资源仍是从 0 开始的一段前缀，所以失败后用二分查找确定可读范围，
+  /// 避免按单张逐个请求。正常设备走上面的整批查询，不进入这条路径。
+  Future<List<AssetEntity>> _getAlbumAssets(AssetPathEntity album) async {
+    final count = await album.assetCountAsync;
+    if (count <= 0) return const [];
+
+    try {
+      return await album.getAssetListRange(start: 0, end: count);
+    } on PlatformException catch (e) {
+      if (!isOhos() || e.code != '14000011') rethrow;
+      _logger.warning(
+        'Album reports $count asset(s), but the OHOS media library '
+        'cannot read the whole range: $e',
+      );
+    }
+
+    var low = 0;
+    var high = count;
+    while (high - low > 1) {
+      final mid = (low + high) ~/ 2;
+      try {
+        await album.getAssetListRange(start: 0, end: mid);
+        low = mid;
+      } on PlatformException catch (e) {
+        if (e.code != '14000011') rethrow;
+        high = mid;
+      }
+    }
+
+    if (low == 0) {
+      _logger.warning(
+        'Album reports $count asset(s), but none are readable; skipping',
+      );
+      return const [];
+    }
+    _logger.info('OHOS album readable range: 0-$low of reported $count');
+    return await album.getAssetListRange(start: 0, end: low);
   }
 
   /// 更新状态

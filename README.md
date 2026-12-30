@@ -12,6 +12,9 @@ HTML/CSS/JS，`//go:embed` 打进二进制，没有构建步骤），和后端�
 数据结构在独立契约仓库 [`pfm-proto`](https://github.com/jenken827/pfm-proto)，本仓库以
 `package:pfm_proto` 的形式按 tag 依赖（不 clone、不复制 proto 源）。
 
+> **这是客户端仓库，不包含服务端，也不提供公共托管服务。** 使用前需要自行部署
+> [`pfm`](https://github.com/jenken827/pfm) 服务端，并在应用中连接自己的服务器。
+
 ```
 lib/            # 应用代码（blocs / pages / router / api / models …）
   api/          # HTTP 客户端与 proto3 JSON 编解码
@@ -145,6 +148,44 @@ DevEco Studio 的自动签名不会执行这一步；`sign-ohos` 也不读取 De
   `lib/src/file_selector_api.g.dart` 是上游随包源码，`third_party/.gitignore` 已加例外，必须入库。
   升级这些依赖前先确认 Android/Web 与 HAP 都能构建。
 - 共享 Dart 代码用 `isOhos()` 判断平台，不直接引用 `TargetPlatform.ohos`。
+
+## 应用介绍（应用市场文案）
+
+以下文案可直接用于应用商店 / 开发者平台，说明这是一个**开源客户端**，使用前需要自行部署服务端。
+
+### 中文
+
+**简短介绍**
+
+云坞（CloudDock）是一个开源的个人文件管理客户端，需要连接你自行部署的 PFM 服务端使用，不提供公共存储空间或托管服务。
+
+**详细介绍**
+
+云坞（CloudDock）是一个开源的个人文件管理客户端，不是开箱即用的公共网盘，也不提供公共存储空间或托管服务。本应用仅为客户端，需要配合你自行部署的 PFM 服务端使用；首次打开应用时，请先填写你的服务器地址并登录，没有服务端时无法使用文件管理功能。
+
+连接服务端后，云坞可以把分布在不同存储介质里的文件统一到一个虚拟目录中：上传、浏览、搜索、预览和分享文件，通过服务端提供的 WebDAV 挂载到其他设备，并在后台完成离线下载和备份。云盘只是存放字节的介质，目录、标签、历史版本和回收站都由 PFM 服务端维护，数据与文件始终由你掌控。
+
+客户端与服务端均为开源项目（AGPL-3.0）：
+
+客户端源码：https://github.com/jenken827/pfm-frontend  
+服务端源码：https://github.com/jenken827/pfm
+
+### English
+
+**Short description**
+
+CloudDock is an open-source personal file manager client. It requires your own self-hosted PFM server; no public storage or hosted service is provided.
+
+**Full description**
+
+CloudDock is an open-source personal file manager client. It is not a ready-to-use public cloud drive and does not provide public storage or a hosted service. The app is only the client and must be used with a PFM server that you deploy yourself. On first launch, enter your server address and sign in; without a server, file management features cannot be used.
+
+Once connected, CloudDock brings files from different storage providers into one virtual directory: upload, browse, search, preview and share files, mount directories over the server's WebDAV endpoint, and run offline downloads and backups in the background. Cloud drives only store the bytes; the directory tree, tags, version history and recycle bin are managed by your PFM server, and your files stay yours.
+
+Both client and server are open source (AGPL-3.0):
+
+Client source: https://github.com/jenken827/pfm-frontend  
+Server source: https://github.com/jenken827/pfm
 
 ## 与后端、proto 契约的关系
 

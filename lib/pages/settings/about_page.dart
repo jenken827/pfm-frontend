@@ -19,8 +19,10 @@ class AboutPage extends StatefulWidget {
 const _buildId = String.fromEnvironment('PFM_BUILD');
 
 /// 项目主仓库；客户端源码仓库可从其 README 进入。
-const _sourceCodeUrl = 'https://github.com/jenken827/pfm';
-const _sourceCodeLabel = 'github.com/jenken827/pfm';
+const _sourceCodeGitHubUrl = 'https://github.com/jenken827/pfm';
+const _sourceCodeGitHubLabel = 'github.com/jenken827/pfm';
+const _sourceCodeGitCodeUrl = 'https://gitcode.com/jenken827/pfm';
+const _sourceCodeGitCodeLabel = 'gitcode.com/jenken827/pfm';
 
 class _AboutPageState extends State<AboutPage> {
   PackageInfo? _packageInfo;
@@ -46,11 +48,11 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
-  Future<void> _openSourceCode() async {
+  Future<void> _openSourceCode(String url) async {
     final al = AppLocalizations.of(context);
     try {
       final launched = await launchUrl(
-        Uri.parse(_sourceCodeUrl),
+        Uri.parse(url),
         mode: LaunchMode.externalApplication,
       );
       if (launched) return;
@@ -120,8 +122,17 @@ class _AboutPageState extends State<AboutPage> {
                     iconBackground: PfmColors.primarySurface,
                     iconColor: PfmColors.primary,
                     title: al.about_sourceCode,
-                    subtitle: _sourceCodeLabel,
-                    onTap: _openSourceCode,
+                    subtitle: _sourceCodeGitHubLabel,
+                    onTap: () => _openSourceCode(_sourceCodeGitHubUrl),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  _buildInfoTile(
+                    icon: Icons.code,
+                    iconBackground: PfmColors.primarySurface,
+                    iconColor: PfmColors.primary,
+                    title: al.about_sourceCode,
+                    subtitle: _sourceCodeGitCodeLabel,
+                    onTap: () => _openSourceCode(_sourceCodeGitCodeUrl),
                   ),
                 ],
               ),

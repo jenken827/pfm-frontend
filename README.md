@@ -1,3 +1,5 @@
+[English](README.en.md) | 简体中文
+
 # 云坞（CloudDock）
 
 pfm 的 Flutter 客户端（Android / iOS / HarmonyOS NEXT / Windows / macOS / Linux），以及可选的

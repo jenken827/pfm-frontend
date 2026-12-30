@@ -1,0 +1,38 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:pfm/l10n/app_localizations.dart';
+import 'package:pfm/pages/settings/about_page.dart';
+
+void main() {
+  testWidgets('关于页介绍应用，只保留版本与源码入口', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: '云坞',
+      packageName: 'com.shifangyuan.pfm',
+      version: '1.5.1',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: AboutPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('云坞是什么？'), findsOneWidget);
+    expect(find.textContaining('个人文件管理器'), findsWidgets);
+    expect(find.text('1.5.1'), findsOneWidget);
+    expect(find.text('源码地址'), findsOneWidget);
+    expect(find.text('github.com/jenken827/pfm'), findsOneWidget);
+
+    expect(find.text('包名'), findsNothing);
+    expect(find.text('技术栈'), findsNothing);
+    expect(find.text('Flutter'), findsNothing);
+    expect(find.text('Go'), findsNothing);
+  });
+}

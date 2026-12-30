@@ -27,7 +27,8 @@ void main() {
     expect(find.text('云坞是什么？'), findsOneWidget);
     expect(find.textContaining('个人文件管理器'), findsWidgets);
     expect(find.text('1.5.1'), findsOneWidget);
-    expect(find.text('源码地址'), findsNWidgets(2));
+    expect(find.text('GitHub 源码'), findsOneWidget);
+    expect(find.text('GitCode 源码'), findsOneWidget);
     expect(find.text('github.com/jenken827/pfm'), findsOneWidget);
     expect(find.text('gitcode.com/jenken827/pfm'), findsOneWidget);
 

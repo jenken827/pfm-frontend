@@ -1478,5 +1478,24 @@
     "tray_menu_exit": "退出",
     "@tray_menu_exit": {
         "description": "托盘右键菜单：退出应用"
-    }
+    },
+    "login_oidc_button": "使用 Authentik 登录",
+    "login_oidc_waiting": "请在浏览器中完成登录…",
+    "login_oidc_browser_failed": "无法打开浏览器，请检查系统默认浏览器设置",
+    "login_oidc_timeout": "等待登录超时，请重试",
+    "login_or": "或",
+    "login_local_disabled": "本地密码登录已关闭，请使用 Authentik 登录",
+    "settings_appCredentials": "应用凭据",
+    "settings_appCredentialsSubtitle": "管理已授权访问你文件的应用（如 Homekeeper）",
+    "appCredential_title": "应用凭据",
+    "appCredential_empty": "还没有应用凭据",
+    "appCredential_loadFailed": "加载应用凭据失败",
+    "appCredential_revoke": "撤销",
+    "appCredential_revokeTitle": "撤销应用凭据",
+    "appCredential_revokeMessage": "撤销 {name} 后，使用该凭据的应用将立即失去访问权限。确定撤销吗？",
+    "appCredential_revoked": "已撤销",
+    "appCredential_revokeFailed": "撤销失败",
+    "appCredential_root": "目录",
+    "appCredential_scopes": "权限",
+    "@appCredential_revokeMessage": {"placeholders": {"name": {"type": "String"}}}
 }

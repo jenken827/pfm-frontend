@@ -1174,5 +1174,24 @@
     "tray_menu_exit": "Exit",
     "@tray_menu_exit": {
         "description": "Tray context menu: quit the app"
-    }
+    },
+    "login_oidc_button": "Sign in with Authentik",
+    "login_oidc_waiting": "Complete sign-in in your browser…",
+    "login_oidc_browser_failed": "Could not open the browser. Check your system default browser.",
+    "login_oidc_timeout": "Timed out waiting for sign-in. Please try again.",
+    "login_or": "or",
+    "login_local_disabled": "Password sign-in is disabled. Use Authentik to sign in.",
+    "settings_appCredentials": "App credentials",
+    "settings_appCredentialsSubtitle": "Manage apps authorized to access your files (e.g. Homekeeper)",
+    "appCredential_title": "App credentials",
+    "appCredential_empty": "No app credentials yet",
+    "appCredential_loadFailed": "Failed to load app credentials",
+    "appCredential_revoke": "Revoke",
+    "appCredential_revokeTitle": "Revoke app credential",
+    "appCredential_revokeMessage": "After revoking {name}, the app using it will lose access immediately. Revoke?",
+    "appCredential_revoked": "Revoked",
+    "appCredential_revokeFailed": "Revoke failed",
+    "appCredential_root": "Folder",
+    "appCredential_scopes": "Scopes",
+    "@appCredential_revokeMessage": {"placeholders": {"name": {"type": "String"}}}
 }

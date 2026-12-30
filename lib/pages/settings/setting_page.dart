@@ -5,6 +5,7 @@ import 'package:pfm/api/fm_repository.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm/pages/settings/about_page.dart';
+import 'package:pfm/pages/settings/app_credential_page.dart';
 import 'package:pfm/pages/settings/device_backup_page.dart';
 import 'package:pfm/router/router.dart';
 import 'package:pfm/services/services.dart';
@@ -207,6 +208,20 @@ class _SettingPageState extends State<SettingPage> {
                     title: al.settings_webdavAccounts,
                     subtitle: al.settings_webdavAccountsSubtitle,
                     onTap: () => const WebdavAccountRoute().push(context),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  // 应用凭据：Homekeeper 等外部应用授权后的凭据管理（普通用户自助）
+                  _SettingsTile(
+                    icon: Icons.link,
+                    iconBackground: PfmColors.primarySurface,
+                    iconColor: PfmColors.primary,
+                    title: al.settings_appCredentials,
+                    subtitle: al.settings_appCredentialsSubtitle,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AppCredentialPage(),
+                      ),
+                    ),
                   ),
                   const Divider(height: 1, indent: 56),
                   // MCP 令牌：给 AI 客户端分配只读/读写令牌 + 可见目录（普通用户自助）
@@ -607,9 +622,8 @@ class _SettingPageState extends State<SettingPage> {
               await ls.saveDownloadConcurrency(downloadCon.clamp(1, 10));
               if (ctx.mounted) {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(
-                  ctx,
-                ).showSnackBar(const SnackBar(content: Text('传输设置已保存')));
+                ScaffoldMessenger.of(ctx)
+                    .showSnackBar(const SnackBar(content: Text('传输设置已保存')));
               }
             },
             child: const Text('保存'),
@@ -624,9 +638,8 @@ class _SettingPageState extends State<SettingPage> {
       final files = await getLogFiles();
       if (files.isEmpty) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('暂无日志文件')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('暂无日志文件')));
         }
         return;
       }
@@ -662,9 +675,8 @@ class _SettingPageState extends State<SettingPage> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('导出失败: $e')));
       }
     }
   }

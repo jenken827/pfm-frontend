@@ -16,10 +16,7 @@ import 'package:talker_flutter/talker_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 /// 短信/通话记录备份类型
-enum DeviceBackupType {
-  sms,
-  callLog,
-}
+enum DeviceBackupType { sms, callLog }
 
 /// 短信/通话备份状态
 enum DeviceBackupStatus {
@@ -76,6 +73,7 @@ class DeviceBackupService {
   /// 各类型独立状态与配置
   final Map<DeviceBackupType, DeviceBackupResult> _results = {};
   final Map<DeviceBackupType, DeviceBackupConfig> _configs = {};
+  String? _configScope;
 
   final _statusControllers =
       Map<DeviceBackupType, StreamController<DeviceBackupResult>>.fromEntries(
@@ -92,7 +90,10 @@ class DeviceBackupService {
   DeviceBackupService._(this._localStorage) : _logger = getLogger();
 
   static Future<DeviceBackupService> instance() async {
-    if (_instance != null) return _instance!;
+    if (_instance != null) {
+      await _instance!._ensureCurrentAccount();
+      return _instance!;
+    }
     final localStorage = GetIt.I.get<LocalStorage>();
     _instance = DeviceBackupService._(localStorage);
     await _instance!._loadConfigs();
@@ -132,6 +133,7 @@ class DeviceBackupService {
 
   /// 加载持久化的配置
   Future<void> _loadConfigs() async {
+    _configScope = _localStorage.backupScopeId;
     for (final type in DeviceBackupType.values) {
       final key = _configKey(type);
       final saved = _settingsBoxGet(key);
@@ -142,22 +144,29 @@ class DeviceBackupService {
         _results[type] = DeviceBackupResult(
           lastBackupTime: _configs[type]!.lastBackupTime,
         );
+      } else {
+        _configs.remove(type);
+        _results.remove(type);
       }
     }
   }
 
+  /// 账号切换后重新加载，不能用上一账号的 hash / 目标目录做增量判断。
+  Future<void> _ensureCurrentAccount() async {
+    if (_localStorage.backupScopeId == _configScope) return;
+    await _loadConfigs();
+  }
+
   Map<dynamic, dynamic>? _settingsBoxGet(String key) =>
-      _localStorage.settingsBox.get(key) as Map<dynamic, dynamic>?;
+      _localStorage.getBackupSetting(key) as Map<dynamic, dynamic>?;
 
   String _configKey(DeviceBackupType type) =>
-      type == DeviceBackupType.sms
-          ? 'smsBackupConfig'
-          : 'callLogBackupConfig';
+      type == DeviceBackupType.sms ? 'smsBackupConfig' : 'callLogBackupConfig';
 
   Future<void> _saveConfig(DeviceBackupType type) async {
     final cfg = _configs[type];
     if (cfg != null) {
-      await _localStorage.settingsBox.put(_configKey(type), cfg.toJson());
+      await _localStorage.saveBackupSetting(_configKey(type), cfg.toJson());
     }
   }
 
@@ -197,6 +206,7 @@ class DeviceBackupService {
 
   /// 执行备份
   Future<DeviceBackupResult> startBackup(DeviceBackupType type) async {
+    await _ensureCurrentAccount();
     if (isDesktop()) {
       _updateStatus(
         type,
@@ -263,10 +273,8 @@ class DeviceBackupService {
       final hash = await _hashFileChunked(
         file,
         prefix: '$kDeviceBackupHashSchemeVersion\n$deviceInfo\n',
-        onProgress: (done) => _updateStatus(
-          type,
-          exportedCount: done.clamp(0, rawList.length),
-        ),
+        onProgress: (done) =>
+            _updateStatus(type, exportedCount: done.clamp(0, rawList.length)),
       );
       _updateStatus(type, exportedCount: rawList.length);
 
@@ -301,7 +309,11 @@ class DeviceBackupService {
       );
       await _saveConfig(type);
 
-      _updateStatus(type, status: DeviceBackupStatus.completed, lastBackupTime: now);
+      _updateStatus(
+        type,
+        status: DeviceBackupStatus.completed,
+        lastBackupTime: now,
+      );
       return result(type);
     } catch (e) {
       _logger.error('$type backup failed', e);
@@ -346,7 +358,11 @@ class DeviceBackupService {
     // 拼接结果与一次性生成完全相同（见 buildDeviceBackupContent 的约定）。
     final sink = file.openWrite();
     try {
-      for (var start = 0; start < rawList.length; start += kDeviceBackupChunkSize) {
+      for (
+        var start = 0;
+        start < rawList.length;
+        start += kDeviceBackupChunkSize
+      ) {
         final end = (start + kDeviceBackupChunkSize).clamp(0, rawList.length);
         final isLast = end >= rawList.length;
         sink.write(
@@ -401,10 +417,7 @@ class DeviceBackupService {
   }
 
   /// 上传备份文件到服务器
-  Future<void> _uploadBackup(
-    DeviceBackupType type,
-    File file,
-  ) async {
+  Future<void> _uploadBackup(DeviceBackupType type, File file) async {
     final fileName = p.basename(file.path);
     final fileSize = await file.length();
 
@@ -477,7 +490,8 @@ Future<void> _pruneOldBackups(Directory dir, {required int keep}) async {
   await for (final e in dir.list()) {
     if (e is File) {
       final name = p.basename(e.path);
-      if (name.startsWith('sms_backup_') || name.startsWith('call_log_backup_')) {
+      if (name.startsWith('sms_backup_') ||
+          name.startsWith('call_log_backup_')) {
         files.add(e);
       }
     }

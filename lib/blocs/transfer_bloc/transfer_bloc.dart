@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 import 'package:path/path.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm_proto/native/enum.pb.dart' hide BackupFileStatus;
@@ -405,7 +406,9 @@ class TransferBloc extends Bloc<TransferEvent, TransferState> {
       final task = await _bgService.transferStorage.getUploadTaskAsync(taskId);
       if (task != null && task.tags != null && task.tags!.isNotEmpty) {
         final record = await _bgService.storage.getBackupFileRecord(
-          Sqlite3Storage.albumBackupConfigId,
+          GetIt.I<LocalStorage>().backupConfigId(
+            Sqlite3Storage.albumBackupConfigId,
+          ),
           task.tags!,
         );
         if (record != null &&

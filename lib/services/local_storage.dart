@@ -183,6 +183,51 @@ class LocalStorage {
     await _box.put(_userKey, user);
   }
 
+  /// 当前账号的备份作用域：服务器 + 用户。
+  ///
+  /// 备份配置与本地记录都按这个作用域落盘，切换账号后互不可见。
+  /// 拼接服务器是因为不同服务器上的用户 ID 可能相同。
+  String? get backupScopeId {
+    final current = user;
+    if (current == null) return null;
+    return backupScopeIdFor(userId: current.id, serverUrl: fileServer);
+  }
+
+  /// 纯函数版本，便于单测钉住「不同账号/服务器必须得到不同作用域」。
+  static String backupScopeIdFor({required String userId, String? serverUrl}) {
+    final raw = '${serverUrl ?? ''}|$userId';
+    return base64Url.encode(utf8.encode(raw)).replaceAll('=', '');
+  }
+
+  /// 给备份配置键/配置 ID 加上账号作用域前缀。
+  String _backupScopedValue(String value) {
+    return backupScopedValueFor(backupScopeId, value);
+  }
+
+  /// 纯函数版本：未登录时写入独立的 signed_out 命名空间，绝不落到全局键。
+  static String backupScopedValueFor(String? scopeId, String value) {
+    return 'backup:${scopeId ?? 'signed_out'}:$value';
+  }
+
+  /// 备份配置在设置 box 中的实际键（按当前账号隔离）。
+  String backupStorageKey(String key) => _backupScopedValue(key);
+
+  /// 备份记录在 SQLite 中使用的 config_id（按当前账号隔离）。
+  ///
+  /// 相册备份、通话录音备份使用固定配置 ID，必须带上账号作用域，
+  /// 否则第二账号会命中第一账号的「已备份」记录而跳过。
+  String backupConfigId(String baseId) => _backupScopedValue(baseId);
+
+  /// 读取按账号隔离的备份配置项。
+  Object? getBackupSetting(String key) {
+    return _settingsBox.get(backupStorageKey(key));
+  }
+
+  /// 写入按账号隔离的备份配置项。
+  Future<void> saveBackupSetting(String key, Object value) async {
+    await _settingsBox.put(backupStorageKey(key), value);
+  }
+
   /// 获取登录令牌
   AuthToken? get token => _box.get(_tokenKey);
 
@@ -226,7 +271,7 @@ class LocalStorage {
 
   /// 获取相册备份配置
   AlbumBackupConfig? get albumBackupConfig {
-    final configJson = _settingsBox.get('albumBackupConfig');
+    final configJson = _settingsBox.get(backupStorageKey('albumBackupConfig'));
     if (configJson != null) {
       return AlbumBackupConfig.fromJson(Map<String, dynamic>.from(configJson));
     }
@@ -235,7 +280,10 @@ class LocalStorage {
 
   /// 保存相册备份配置
   Future<void> saveAlbumBackupConfig(AlbumBackupConfig config) async {
-    await _settingsBox.put('albumBackupConfig', config.toJson());
+    await _settingsBox.put(
+      backupStorageKey('albumBackupConfig'),
+      config.toJson(),
+    );
   }
 
   /// 清除登录信息（退出登录）
@@ -246,7 +294,9 @@ class LocalStorage {
 
   /// 获取通讯录备份配置
   ContactBackupConfig? get contactBackupConfig {
-    final configJson = _settingsBox.get('contactBackupConfig');
+    final configJson = _settingsBox.get(
+      backupStorageKey('contactBackupConfig'),
+    );
     if (configJson != null) {
       return ContactBackupConfig.fromJson(
         Map<String, dynamic>.from(configJson),
@@ -257,7 +307,10 @@ class LocalStorage {
 
   /// 保存通讯录备份配置
   Future<void> saveContactBackupConfig(ContactBackupConfig config) async {
-    await _settingsBox.put('contactBackupConfig', config.toJson());
+    await _settingsBox.put(
+      backupStorageKey('contactBackupConfig'),
+      config.toJson(),
+    );
   }
 
   /// 上传分片大小（字节），默认 2MB

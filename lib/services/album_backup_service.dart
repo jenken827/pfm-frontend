@@ -137,6 +137,7 @@ class AlbumBackupService {
 
   // 备份配置
   AlbumBackupConfig _config = const AlbumBackupConfig();
+  String? _configScope;
 
   // 照片日期解析配置（服务端 GetPhotoDateConfig 下发；缓存缺失回退内置默认）
   PhotoDateConfig _photoDateConfig = PhotoDateResolver.defaultConfig();
@@ -162,9 +163,12 @@ class AlbumBackupService {
   /// 同一张照片各建一条上传任务 → 并发上传同一文件。
   static Future<AlbumBackupService>? _initFuture;
 
-  static Future<AlbumBackupService> instance() {
+  static Future<AlbumBackupService> instance() async {
     final ready = _instance;
-    if (ready != null) return Future.value(ready);
+    if (ready != null) {
+      await ready._ensureCurrentAccount();
+      return ready;
+    }
     return _initFuture ??= _create();
   }
 
@@ -179,12 +183,8 @@ class AlbumBackupService {
   /// 加载备份配置
   Future<void> _loadConfig() async {
     final ls = GetIt.I.get<LocalStorage>();
-    final configJson = ls.settingsBox.get('albumBackupConfig');
-    if (configJson != null) {
-      _config = AlbumBackupConfig.fromJson(
-        Map<String, dynamic>.from(configJson),
-      );
-    }
+    _configScope = ls.backupScopeId;
+    _config = ls.albumBackupConfig ?? const AlbumBackupConfig();
     // 加载缓存的服务端照片日期规则（无缓存保持内置默认）
     final cached = ls.photoDateConfigJson;
     if (cached != null && cached.isNotEmpty) {
@@ -203,20 +203,27 @@ class AlbumBackupService {
       final result = await FmRepository().fetchPhotoDateConfig();
       if (result.success && result.data != null) {
         _photoDateConfig = result.data!;
-        _logger.info(
-          '照片日期解析规则已更新: ${_photoDateConfig.filenameRules.length} 条',
-        );
+        _logger.info('照片日期解析规则已更新: ${_photoDateConfig.filenameRules.length} 条');
       }
     } catch (e) {
       _logger.warning('拉取照片日期解析规则失败（非致命），使用缓存/默认: $e');
     }
   }
 
+  /// 当前账号变化后重新加载配置与结果归零，避免沿用上一账号的目标目录。
+  Future<void> _ensureCurrentAccount() async {
+    final scope = GetIt.I.get<LocalStorage>().backupScopeId;
+    if (scope == _configScope) return;
+    await _loadConfig();
+    _result = const AlbumBackupResult();
+    _statusController.add(_result);
+  }
+
   /// 保存备份配置
   Future<void> saveConfig(AlbumBackupConfig config) async {
     _config = config;
     final ls = GetIt.I.get<LocalStorage>();
-    await ls.settingsBox.put('albumBackupConfig', config.toJson());
+    await ls.saveAlbumBackupConfig(config);
   }
 
   /// 获取当前配置
@@ -279,7 +286,7 @@ class AlbumBackupService {
   }
 
   /// 检查网络状态
-  Future<bool> _checkNetwork() async {
+  Future<bool> _checkNetwork(AlbumBackupConfig config) async {
     // connectivity_plus 目前没有 HarmonyOS 平台实现；跳过 WiFi/无网判定，
     // 由系统网络管理兜底（备份任务自身会处理请求失败）。
     if (isOhos()) return true;
@@ -290,7 +297,7 @@ class AlbumBackupService {
       return false;
     }
 
-    if (_config.wifiOnly &&
+    if (config.wifiOnly &&
         !connectivityResult.contains(ConnectivityResult.wifi)) {
       _updateStatus(
         status: AlbumBackupStatus.waitingForWifi,
@@ -305,6 +312,7 @@ class AlbumBackupService {
   /// 自动触发备份（app 启动、登录成功、回到前台时调用）
   /// 检查配置条件后自动执行，不重复触发；**不弹**系统权限框
   Future<void> autoTrigger() async {
+    await _ensureCurrentAccount();
     final skipReason = autoBackupSkipReason(_config, isBackingUp: _isBackingUp);
     if (skipReason != null) {
       _logger.info('Album auto-trigger skipped: $skipReason');
@@ -340,10 +348,18 @@ class AlbumBackupService {
     }
 
     _isBackingUp = true;
+    String? runScope;
 
     try {
+      await _ensureCurrentAccount();
+      // 备份期间锁定开始时的账号配置；中途切换账号也不能把 A 的照片传到 B 的目录。
+      final config = _config;
+      runScope = _configScope;
+      final albumConfigId = GetIt.I<LocalStorage>().backupConfigId(
+        Sqlite3Storage.albumBackupConfigId,
+      );
       // 检查配置
-      if (!_config.enabled) {
+      if (!config.enabled) {
         _updateStatus(status: AlbumBackupStatus.idle, errorMessage: '自动备份未启用');
         return _result;
       }
@@ -353,7 +369,7 @@ class AlbumBackupService {
       if (!hasPermission) return _result;
 
       // 检查网络
-      final hasNetwork = await _checkNetwork();
+      final hasNetwork = await _checkNetwork(config);
       if (!hasNetwork) return _result;
 
       // 拉取服务端照片日期解析规则（失败静默用缓存/默认）
@@ -363,7 +379,7 @@ class AlbumBackupService {
       _updateStatus(status: AlbumBackupStatus.scanning);
 
       // 获取要备份的照片
-      final photos = await _getPhotosToBackup(force: force);
+      final photos = await _getPhotosToBackup(force: force, config: config);
       _logger.info('Found ${photos.length} photos to backup');
 
       if (photos.isEmpty) {
@@ -388,11 +404,11 @@ class AlbumBackupService {
       var batch = <UploadTaskRecord>[];
 
       // 获取有空位的子目录 ID
-      String targetFolderId = _config.targetParentId;
+      String targetFolderId = config.targetParentId;
       try {
         final repo = FmRepository();
         final result = await repo.getOrCreateSubfolder(
-          parentId: _config.targetParentId,
+          parentId: config.targetParentId,
         );
         if (result.success && result.data != null) {
           targetFolderId = result.data!;
@@ -460,8 +476,7 @@ class AlbumBackupService {
             fileSize = await file.length();
           }
 
-          final fileName =
-              ohosFileName ?? photo.title ?? p.basename(filePath);
+          final fileName = ohosFileName ?? photo.title ?? p.basename(filePath);
           final now = DateTime.now();
 
           // 解析拍摄时间，按"年/月"目录归档：
@@ -476,10 +491,11 @@ class AlbumBackupService {
             config: _photoDateConfig,
           );
           if (taken != null) {
-            final ym = '${taken.year.toString().padLeft(4, '0')}/'
+            final ym =
+                '${taken.year.toString().padLeft(4, '0')}/'
                 '${taken.month.toString().padLeft(2, '0')}';
             final folderId = await _ensureMonthFolder(
-              _config.targetParentId,
+              config.targetParentId,
               ym,
               monthFolderCache,
             );
@@ -496,7 +512,7 @@ class AlbumBackupService {
               fileSize: fileSize,
               parentId: taskParentId,
               status: UploadStatus.PENDING,
-              tags: photo.id, // 存储资产 ID
+              tags: '$albumConfigId|${photo.id}', // configId|资产 ID
               createdAt: now,
             ),
           );
@@ -504,7 +520,7 @@ class AlbumBackupService {
           // 同步写 backup_file_records（用 asset ID 作为 relative_path）
           backupRecords.add({
             'id': const Uuid().v4(),
-            'config_id': Sqlite3Storage.albumBackupConfigId,
+            'config_id': albumConfigId,
             'relative_path': photo.id,
             'file_size': fileSize,
             'modified_at': photo.createDateTime.millisecondsSinceEpoch,
@@ -573,6 +589,11 @@ class AlbumBackupService {
       return _result;
     } finally {
       _isBackingUp = false;
+      // 备份期间若已切换账号，放弃这次旧账号的收尾并重新评估当前账号的自动备份。
+      if (runScope != GetIt.I<LocalStorage>().backupScopeId) {
+        await _ensureCurrentAccount();
+        unawaited(autoTrigger());
+      }
     }
   }
 
@@ -653,7 +674,10 @@ class AlbumBackupService {
 
   /// 获取需要备份的照片列表
   /// [force] 为 true 时跳过已备份检查，返回所有照片
-  Future<List<AssetEntity>> _getPhotosToBackup({bool force = false}) async {
+  Future<List<AssetEntity>> _getPhotosToBackup({
+    bool force = false,
+    required AlbumBackupConfig config,
+  }) async {
     // 显式指定排序：photo_manager 3.x 在 Android 上若不传 orders，
     // getAssetListRange 生成的 sortOrder 为 "LIMIT x OFFSET y"，
     // MediaProvider 拼接后产生 "ORDER BY LIMIT" 坏 SQL（SQLITE_ERROR）。
@@ -663,13 +687,13 @@ class AlbumBackupService {
 
     // 确定要查询的相册
     List<AssetPathEntity> albums;
-    if (_config.backupAlbumIds.isEmpty) {
+    if (config.backupAlbumIds.isEmpty) {
       // 备份所有相册：用 onlyAll（等价于「全部照片」）而不是 hasAll。
       // hasAll 返回的是 [All, …各相册]，逐个相册取一次会把同一张照片重复收集
       // （All 一次 + 它所属相册一次），同一文件被建两条任务后并发上传，
       // 服务端会撞同名唯一索引/互删临时文件。
       albums = await PhotoManager.getAssetPathList(
-        type: (_config.backupVideos && !isOhos())
+        type: (config.backupVideos && !isOhos())
             ? RequestType.common
             : RequestType.image,
         onlyAll: true,
@@ -678,7 +702,7 @@ class AlbumBackupService {
     } else {
       // 备份指定相册
       albums = [];
-      for (final albumId in _config.backupAlbumIds) {
+      for (final albumId in config.backupAlbumIds) {
         final allAlbums = await PhotoManager.getAssetPathList(
           type: RequestType.image,
           hasAll: true,

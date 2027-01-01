@@ -32,8 +32,8 @@ class ClientBackupService {
 
   /// 获取所有客户端备份配置
   List<ClientBackupConfig> getConfigs() {
-    final box = GetIt.I<LocalStorage>().settingsBox;
-    final data = box.get(_configsKey);
+    final ls = GetIt.I<LocalStorage>();
+    final data = ls.getBackupSetting(_configsKey);
     if (data == null) return [];
     if (data is List) {
       return data
@@ -49,8 +49,11 @@ class ClientBackupService {
 
   /// 保存所有配置
   Future<void> saveConfigs(List<ClientBackupConfig> configs) async {
-    final box = GetIt.I<LocalStorage>().settingsBox;
-    await box.put(_configsKey, configs.map((c) => c.toJson()).toList());
+    final ls = GetIt.I<LocalStorage>();
+    await ls.saveBackupSetting(
+      _configsKey,
+      configs.map((c) => c.toJson()).toList(),
+    );
   }
 
   /// 添加配置

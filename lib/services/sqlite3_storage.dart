@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pfm/models/models.dart';
@@ -453,7 +454,7 @@ class Sqlite3Storage {
       for (final task in tasks) {
         if (task.tags != null && task.tags!.isNotEmpty) {
           final record = await getBackupFileRecord(
-            albumBackupConfigId,
+            _currentAlbumBackupConfigId,
             task.tags!,
           );
           if (record != null &&
@@ -475,12 +476,19 @@ class Sqlite3Storage {
       backupFileTableName,
       columns: ['relative_path'],
       where: 'config_id = ? AND status = ?',
-      whereArgs: [albumBackupConfigId, BackupFileStatus.completed.index],
+      whereArgs: [
+        _currentAlbumBackupConfigId,
+        BackupFileStatus.completed.index,
+      ],
     );
     return maps.map((m) => m['relative_path'] as String).toSet();
   }
 
-  /// 相册备份配置 ID 常量
+  /// 当前账号作用域内的相册备份配置 ID。
+  static String get _currentAlbumBackupConfigId =>
+      GetIt.I<LocalStorage>().backupConfigId(albumBackupConfigId);
+
+  /// 相册备份配置 ID 常量（不含账号作用域，落库前必须经 LocalStorage 包装）
   static const String albumBackupConfigId = 'album_backup';
 
   /// 获取仍在上传队列里的相册备份 asset ID 集合

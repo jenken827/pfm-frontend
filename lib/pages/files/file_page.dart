@@ -500,9 +500,11 @@ class _FileViewState extends State<_FileView> {
       },
       child: ListView.builder(
         controller: _scrollController,
-        padding: EdgeInsets.symmetric(
-          horizontal: isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
-          vertical: PfmSpacing.md,
+        padding: EdgeInsets.fromLTRB(
+          isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+          PfmSpacing.md,
+          isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+          PfmSpacing.fabClearance,
         ),
         itemCount: state.files.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
@@ -566,8 +568,11 @@ class _FileViewState extends State<_FileView> {
           }
 
           return GridView.builder(
-            padding: EdgeInsets.all(
+            padding: EdgeInsets.fromLTRB(
               isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+              isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+              isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+              PfmSpacing.fabClearance,
             ),
             controller: _scrollController,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

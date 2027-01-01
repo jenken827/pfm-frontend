@@ -69,7 +69,7 @@ class _ClientBackupPageView extends StatelessWidget {
               );
             }
             return ListView.builder(
-              padding: const EdgeInsets.only(bottom: 80),
+              padding: const EdgeInsets.only(bottom: PfmSpacing.fabClearance),
               itemCount: state.configs.length,
               itemBuilder: (context, index) =>
                   _ClientBackupTaskTile(config: state.configs[index]),

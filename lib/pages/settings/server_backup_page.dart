@@ -62,7 +62,7 @@ class _ServerBackupPageView extends StatelessWidget {
             );
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
+            padding: const EdgeInsets.only(bottom: PfmSpacing.fabClearance),
             itemCount: state.tasks.length,
             itemBuilder: (context, index) =>
                 _ServerBackupTaskTile(task: state.tasks[index]),

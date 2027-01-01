@@ -7,6 +7,7 @@ import 'package:pfm/blocs/blocs.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/pages/settings/components/config_field_widget.dart';
 import 'package:pfm/pages/settings/components/storage_provider_tile.dart';
+import 'package:pfm/design/design_tokens.dart';
 import 'package:pfm_proto/native/enum.pbenum.dart';
 import 'package:pfm_proto/native/provider.pb.dart';
 import 'package:pfm/utils/format.dart';
@@ -85,6 +86,7 @@ class _StorageProviderView extends StatelessWidget {
           }
 
           return ListView.builder(
+            padding: const EdgeInsets.only(bottom: PfmSpacing.fabClearance),
             itemCount: state.providers.length,
             itemBuilder: (context, index) {
               final provider = state.providers[index];

@@ -93,6 +93,12 @@ class PfmSpacing {
   static const double xxl = 24.0;
   static const double xxxl = 32.0;
   static const double xxxxl = 40.0;
+
+  /// 同一 Scaffold 内有右下角 FAB 的滚动列表底部留白。
+  ///
+  /// FAB 高 56 + 底部默认间距 16，再留余量；保证最后一行能滚到 FAB 上方，
+  /// 行尾菜单 / 复选框不会被遮挡。ListView / GridView 都要带这个底部 padding。
+  static const double fabClearance = 96.0;
 }
 
 // ============================================

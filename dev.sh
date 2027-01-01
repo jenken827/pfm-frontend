@@ -182,18 +182,23 @@ update_build_number() {
     CURRENT_DATE=$(date +%Y%m%d)
     # 获取当前commit hash的前8位
     COMMIT_HASH=$(git rev-parse --short=8 HEAD)
-    # 构建新的构建号：日期 + commit hash（用于versionName）
-    NEW_BUILD_NUMBER="${CURRENT_DATE}-${COMMIT_HASH}"
+    # 同一天需要发多个版本时，可在 pubspec 里显式写入更高的构建号；
+    # 否则自动使用当天日期，保证 versionCode 单调递增。
+    BUILD_CODE="$CURRENT_DATE"
+    if [[ "$CURRENT_BUILD" =~ ^[0-9]+$ ]] && (( 10#$CURRENT_BUILD >= 10#$CURRENT_DATE )); then
+        BUILD_CODE="$CURRENT_BUILD"
+    fi
+    # 构建新的构建号：日期/显式构建号 + commit hash（用于versionName）
+    NEW_BUILD_NUMBER="${BUILD_CODE}-${COMMIT_HASH}"
     echo "当前版本: $CURRENT_VERSION, 当前构建号: $CURRENT_BUILD, 新构建号: $NEW_BUILD_NUMBER"
 
     # 备份原始pubspec.yaml文件
     cp pubspec.yaml pubspec.yaml.backup
     echo "✅ 已备份pubspec.yaml文件"
 
-    # 构建新的版本字符串 - 使用 only the date as the version code part (for Android compatibility)
-    # The version format will be: MAJOR.MINOR.PATCH+VERSION_CODE (where VERSION_CODE is just the date)
-    # But we'll store the full build info in a way that Flutter can handle
-    NEW_VERSION="$CURRENT_VERSION+$CURRENT_DATE"
+    # 构建新的版本字符串 - versionCode 只允许数字：默认当天日期，或 pubspec 里显式指定的更高值
+    # The version format will be: MAJOR.MINOR.PATCH+VERSION_CODE
+    NEW_VERSION="$CURRENT_VERSION+$BUILD_CODE"
 
     # 使用适当的sed命令进行替换
     # 用 -E (ERE) 标准量词,避免 BRE 的 \( 后跟 \+ 在部分 sed 实现上行为未定义
@@ -210,7 +215,7 @@ update_build_number() {
     # 验证更新是否成功
     if grep -q "version: $NEW_VERSION" pubspec.yaml; then
         echo "✅ 版本构建号已成功更新为: $NEW_VERSION"
-        echo "ℹ️  注意: Android versionCode使用日期 $CURRENT_DATE，完整构建信息为 $NEW_BUILD_NUMBER"
+        echo "ℹ️  注意: Android versionCode使用 $BUILD_CODE，完整构建信息为 $NEW_BUILD_NUMBER"
     else
         echo "❌ 版本构建号更新失败，恢复备份文件"
         cp pubspec.yaml.backup pubspec.yaml

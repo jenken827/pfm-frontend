@@ -16,3 +16,5 @@ export 'device_backup_service.dart';
 export 'photo_date_resolver.dart';
 export 'call_recording_content.dart';
 export 'call_recording_backup_service.dart';
+
+export 'backup_target_validator.dart';

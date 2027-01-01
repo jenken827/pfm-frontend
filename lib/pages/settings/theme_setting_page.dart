@@ -2,7 +2,9 @@ import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:pfm/l10n/app_localizations.dart';
+
 import '../../services/services.dart';
+
 import 'package:pfm/design/design_tokens.dart';
 
 /// 主题设置页面
@@ -127,7 +129,7 @@ class _ThemeColorGrid extends StatelessWidget {
   final String currentColor;
 
   List<_ColorOption> get _colors {
-    return FlexScheme.values
+    return AppTheme.colorSchemes
         .map((scheme) => _ColorOption(name: scheme.name, color: scheme))
         .toList();
   }
@@ -141,9 +143,14 @@ class _ThemeColorGrid extends StatelessWidget {
       children: _colors.map((option) {
         final isSelected = currentColor == option.name;
         // 生成该主题方案的预览颜色
-        final previewColor = FlexThemeData.light(
-          scheme: option.color,
-        ).colorScheme.primary;
+        final previewColor = FlexThemeData.light(scheme: option.color)
+            .colorScheme
+            .primary;
+        final checkColor =
+            ThemeData.estimateBrightnessForColor(previewColor) ==
+                Brightness.dark
+            ? Colors.white
+            : Colors.black;
         return GestureDetector(
           onTap: () async {
             final ls = GetIt.I.get<LocalStorage>();
@@ -157,11 +164,11 @@ class _ThemeColorGrid extends StatelessWidget {
               color: previewColor,
               borderRadius: BorderRadius.circular(PfmRadius.lg),
               border: isSelected
-                  ? Border.all(color: theme.colorScheme.primary, width: 3)
+                  ? Border.all(color: theme.colorScheme.onSurface, width: 3)
                   : null,
             ),
             child: isSelected
-                ? const Icon(Icons.check, color: Colors.white, size: 20)
+                ? Icon(Icons.check, color: checkColor, size: 20)
                 : null,
           ),
         );

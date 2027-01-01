@@ -287,13 +287,20 @@ class BackgroundService {
 
   /// 解析 tags 得到 (configId, relativePath)。
   ///
-  /// 约定：`configId|relativePath` 表示非相册备份（如通话录音）；
-  /// 不含 `|` 时按相册备份处理（历史行为：tags 直接是 asset id）。
+  /// 约定：`configId|relativePath`；相册的 relativePath 是 asset id。
+  /// 不含 `|` 的历史相册任务只有 asset id，按当前账号的相册配置兜底。
   /// 之所以复用 tags 而不新增字段：上传任务表结构已固定，
   /// 且回写逻辑只需这两个值，避免改表与迁移。
   (String, String) _parseBackupTag(String tags) {
     final i = tags.indexOf('|');
-    if (i < 0) return (Sqlite3Storage.albumBackupConfigId, tags);
+    if (i < 0) {
+      return (
+        GetIt.I<LocalStorage>().backupConfigId(
+          Sqlite3Storage.albumBackupConfigId,
+        ),
+        tags,
+      );
+    }
     return (tags.substring(0, i), tags.substring(i + 1));
   }
 
@@ -342,7 +349,9 @@ class BackgroundService {
   Future<void> _cleanupOhosUploadCache(UploadTaskRecord task) async {
     if (!isOhos()) return;
     final path = task.filepath;
-    final isAlbumCache = path.contains('/${AlbumBackupService.ohosCacheDirName}/');
+    final isAlbumCache = path.contains(
+      '/${AlbumBackupService.ohosCacheDirName}/',
+    );
     final isPickerCache = path.contains('/file_selector-');
     if (!isAlbumCache && !isPickerCache) return;
     try {

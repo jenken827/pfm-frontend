@@ -43,17 +43,13 @@ class DownloadTaskList extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
+          SizedBox(
             width: 80,
             height: 80,
-            decoration: BoxDecoration(
-              color: PfmColors.successSurface,
-              borderRadius: BorderRadius.circular(PfmRadius.xl),
-            ),
-            child: const Icon(
+            child: Icon(
               Icons.cloud_download_outlined,
               size: 40,
-              color: PfmColors.success,
+              color: colorScheme.primary,
             ),
           ),
           const SizedBox(height: PfmSpacing.xl),
@@ -99,16 +95,12 @@ class _DownloadTaskItem extends StatelessWidget {
             // 文件名和状态
             Row(
               children: [
-                Container(
+                SizedBox(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
-                    color: PfmColors.successSurface,
-                    borderRadius: BorderRadius.circular(PfmRadius.sm),
-                  ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.download,
-                    color: PfmColors.success,
+                    color: colorScheme.primary,
                     size: 20,
                   ),
                 ),
@@ -126,9 +118,8 @@ class _DownloadTaskItem extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         formatCapacityString(task.fileSize),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -199,16 +190,14 @@ class _DownloadTaskItem extends StatelessWidget {
                 children: [
                   Text(
                     '${formatCapacityString(task.downloadedSize)} / ${formatCapacityString(task.fileSize)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                   const Spacer(),
                   Text(
                     '${task.progress.toStringAsFixed(1)}%',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -220,9 +209,8 @@ class _DownloadTaskItem extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   task.errorMessage!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.error),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -289,9 +277,9 @@ class _DownloadTaskItem extends StatelessWidget {
       // mimeType 留空：原生侧会经 ContentResolver.getType(uri) 自动解析
       final ok = await DownloadDir.openPublished(uri: uri);
       if (!ok && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.downloadTask_cannotOpenFile)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(al.downloadTask_cannotOpenFile)));
       }
       return;
     }
@@ -300,9 +288,9 @@ class _DownloadTaskItem extends StatelessWidget {
     // 首版先给出明确提示，文件仍保留在应用沙箱内。
     if (isOhos()) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.downloadTask_cannotOpenFile)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(al.downloadTask_cannotOpenFile)));
       }
       return;
     }
@@ -374,13 +362,13 @@ class _DownloadTaskItem extends StatelessWidget {
     if (task.localPath == null) return;
 
     Clipboard.setData(ClipboardData(text: task.localPath!));
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(al.downloadTask_pathCopied)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(al.downloadTask_pathCopied)));
   }
 
   Widget _buildStatusChip(BuildContext context) {
     final al = AppLocalizations.of(context);
+    final palette = PfmColors.of(context);
     String label;
     Color color;
 
@@ -395,11 +383,11 @@ class _DownloadTaskItem extends StatelessWidget {
         break;
       case DownloadTaskStatus.completed:
         label = al.downloadTask_statusCompleted;
-        color = Colors.green;
+        color = palette.success;
         break;
       case DownloadTaskStatus.paused:
         label = al.downloadTask_statusPaused;
-        color = Colors.orange;
+        color = palette.warning;
         break;
       case DownloadTaskStatus.cancelled:
         label = al.downloadTask_statusCanceled;
@@ -411,7 +399,7 @@ class _DownloadTaskItem extends StatelessWidget {
         break;
       case DownloadTaskStatus.preDownload:
         label = al.downloadTask_statusPreDownload;
-        color = Colors.blue;
+        color = Theme.of(context).colorScheme.primary;
         break;
     }
 

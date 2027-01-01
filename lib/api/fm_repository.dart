@@ -7,6 +7,7 @@ import 'package:pfm/models/models.dart';
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+import 'package:pfm_proto/native/app.pb.dart';
 import 'package:pfm_proto/native/auth.pb.dart';
 import 'package:pfm_proto/native/backup.pb.dart';
 import 'package:pfm_proto/native/download.pb.dart';
@@ -18,6 +19,7 @@ import 'package:pfm_proto/native/permission.pb.dart';
 import 'package:pfm_proto/native/provider.pb.dart';
 import 'package:pfm_proto/native/upload.pb.dart';
 import 'package:pfm_proto/native/webdav.pb.dart';
+
 import '../router/router.dart';
 import '../services/background_service.dart';
 import '../services/local_storage.dart';
@@ -227,6 +229,113 @@ class FmRepository {
       return ApiResult(success: false, message: _handleDioError(e));
     } catch (e) {
       _logger.error('本地登录失败: $e');
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  /// 读取服务端登录能力（OIDC 是否启用、本地密码登录是否允许）
+  Future<ApiResult<Map<String, dynamic>>> authConfig() async {
+    try {
+      final response = await _dio.get('$_baseUrl/api/auth/config');
+      return _rawJsonResult(response);
+    } on DioException catch (e) {
+      return ApiResult(success: false, message: _handleDioError(e));
+    } catch (e) {
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  /// 发起 OIDC 登录，返回 login_id 与 Authentik 授权地址
+  Future<ApiResult<Map<String, dynamic>>> oidcStart() async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl/api/auth/oidc/start',
+        data: const <String, dynamic>{},
+      );
+      return _rawJsonResult(response);
+    } on DioException catch (e) {
+      return ApiResult(success: false, message: _handleDioError(e));
+    } catch (e) {
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  /// 轮询 OIDC 登录结果：pending / ok / error / not_found
+  Future<ApiResult<Map<String, dynamic>>> oidcPoll(String loginId) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl/api/auth/oidc/poll',
+        queryParameters: {'login_id': loginId},
+      );
+      return _rawJsonResult(response);
+    } on DioException catch (e) {
+      return ApiResult(success: false, message: _handleDioError(e));
+    } catch (e) {
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  ApiResult<Map<String, dynamic>> _rawJsonResult(Response<dynamic> response) {
+    final data = response.data;
+    if (data is Map) {
+      final map = Map<String, dynamic>.from(data);
+      final err = map['error'];
+      if (map['status'] == 'error' ||
+          (err != null && err.toString().isNotEmpty)) {
+        return ApiResult(
+          success: false,
+          message: (map['error'] ?? 'request failed').toString(),
+          data: map,
+        );
+      }
+      return ApiResult(success: true, data: map);
+    }
+    return ApiResult(success: false, message: 'invalid server response');
+  }
+
+  /// 列出当前用户的应用凭据（Homekeeper 等外部应用）
+  Future<ApiResult<ListAppCredentialsResp>> listAppCredentials() async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl/api/app-credential/list',
+        data: const <String, dynamic>{},
+      );
+      final data = response.data as Map<String, dynamic>;
+      final respData = extractRespData<ListAppCredentialsResp>(
+        data,
+        ListAppCredentialsResp(),
+      );
+      return ApiResult(success: true, data: respData);
+    } on TokenInvalidException {
+      await _handleTokenInvalid();
+      return ApiResult(success: false, message: '登录已过期，请重新登录');
+    } on DioException catch (e) {
+      _logger.error('列出应用凭据失败: ${e.message}');
+      return ApiResult(success: false, message: _handleDioError(e));
+    } catch (e) {
+      _logger.error('列出应用凭据失败: $e');
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  /// 撤销应用凭据（立即失效）
+  Future<ApiResult<void>> revokeAppCredential(int id) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl/api/app-credential/revoke',
+        data: (RevokeAppCredentialReq()..id = id).toProto3Json(),
+      );
+      final data = response.data as Map<String, dynamic>;
+      extractRespData<Empty>(data, Empty());
+      return ApiResult(success: true);
+    } on TokenInvalidException {
+      await _handleTokenInvalid();
+      return ApiResult(success: false, message: '登录已过期，请重新登录');
+    } on DioException catch (e) {
+      _logger.error('撤销应用凭据失败: ${e.message}');
+      return ApiResult(success: false, message: _handleDioError(e));
+    } catch (e) {
+      _logger.error('撤销应用凭据失败: $e');
       return ApiResult(success: false, message: e.toString());
     }
   }

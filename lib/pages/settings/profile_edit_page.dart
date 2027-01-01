@@ -133,7 +133,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 把变更写回本地存储，保证设置页立即反映（不重新登录）
-  Future<void> _persistLocal({String? username, String? email, String? avatar}) async {
+  Future<void> _persistLocal({
+    String? username,
+    String? email,
+    String? avatar,
+  }) async {
     final ls = GetIt.I.get<LocalStorage>();
     final cur = ls.user;
     if (cur == null) return;
@@ -213,7 +217,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         CircleAvatar(
           radius: 48,
           backgroundColor: colorScheme.surfaceContainerHighest,
-          backgroundImage: _avatarUrl != null ? NetworkImage(_avatarUrl!) : null,
+          backgroundImage: _avatarUrl != null
+              ? NetworkImage(_avatarUrl!)
+              : null,
           child: _avatarUrl == null
               ? Icon(
                   Icons.person,
@@ -226,7 +232,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           right: 0,
           bottom: 0,
           child: Material(
-            color: PfmColors.primary,
+            color: colorScheme.primary,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -234,18 +240,18 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: _uploadingAvatar
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: colorScheme.onPrimary,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.photo_camera,
                         size: 16,
-                        color: Colors.white,
+                        color: colorScheme.onPrimary,
                       ),
               ),
             ),

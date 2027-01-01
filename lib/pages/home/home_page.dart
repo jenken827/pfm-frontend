@@ -32,6 +32,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _handleRelogin() async {
     final ls = GetIt.I.get<LocalStorage>();
     await ls.clearLoginInfo();
+    GetIt.I.get<BackgroundService>().cancelAllTransfers();
     if (mounted) {
       _loadUser();
       const LoginRoute().go(context);

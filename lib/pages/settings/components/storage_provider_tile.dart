@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm_proto/native/provider.pb.dart';
 import 'package:pfm/utils/format.dart';
+import 'package:pfm/design/design_tokens.dart';
 
 /// 存储介质列表项
 class StorageProviderTile extends StatelessWidget {
@@ -61,6 +62,7 @@ class StorageProviderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final palette = PfmColors.of(context);
 
     return InkWell(
       onTap: onEdit,
@@ -158,7 +160,7 @@ class StorageProviderTile extends StatelessWidget {
                           _capacityPercent > 0.9
                               ? theme.colorScheme.error
                               : _capacityPercent > 0.7
-                              ? Colors.orange
+                              ? palette.warning
                               : theme.colorScheme.primary,
                         ),
                         minHeight: 6,

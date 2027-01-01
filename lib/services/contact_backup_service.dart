@@ -71,6 +71,7 @@ class ContactBackupService {
 
   ContactBackupResult _result = const ContactBackupResult();
   ContactBackupConfig _config = const ContactBackupConfig();
+  String? _configScope;
 
   final _statusController = StreamController<ContactBackupResult>.broadcast();
   Stream<ContactBackupResult> get statusStream => _statusController.stream;
@@ -80,7 +81,10 @@ class ContactBackupService {
   ContactBackupService._(this._localStorage) : _logger = getLogger();
 
   static Future<ContactBackupService> instance() async {
-    if (_instance != null) return _instance!;
+    if (_instance != null) {
+      await _instance!._ensureCurrentAccount();
+      return _instance!;
+    }
     final localStorage = GetIt.I.get<LocalStorage>();
     _instance = ContactBackupService._(localStorage);
     await _instance!._loadConfig();
@@ -92,11 +96,18 @@ class ContactBackupService {
 
   /// 加载持久化的配置
   Future<void> _loadConfig() async {
+    _configScope = _localStorage.backupScopeId;
     final saved = _localStorage.contactBackupConfig;
-    if (saved != null) {
-      _config = saved;
-      _result = ContactBackupResult(lastBackupTime: saved.lastBackupTime);
-    }
+    _config = saved ?? const ContactBackupConfig();
+    _result = saved != null
+        ? ContactBackupResult(lastBackupTime: saved.lastBackupTime)
+        : const ContactBackupResult();
+  }
+
+  /// 账号切换后重新加载，不能用上一账号的 hash / 目标目录做增量判断。
+  Future<void> _ensureCurrentAccount() async {
+    if (_localStorage.backupScopeId == _configScope) return;
+    await _loadConfig();
   }
 
   /// 保存配置
@@ -134,6 +145,7 @@ class ContactBackupService {
 
   /// 执行备份
   Future<ContactBackupResult> startBackup() async {
+    await _ensureCurrentAccount();
     if (isDesktop()) {
       _updateStatus(
         status: ContactBackupStatus.error,
@@ -150,6 +162,18 @@ class ContactBackupService {
     _isBackingUp = true;
 
     try {
+      // 先确认目标目录仍可访问，避免导完联系人、等到上传阶段才失败。
+      final targetProblem = await validateBackupTargetFolder(
+        _config.targetParentId,
+      );
+      if (targetProblem != null) {
+        _updateStatus(
+          status: ContactBackupStatus.error,
+          errorMessage: targetProblem,
+        );
+        return _result;
+      }
+
       // 检查权限
       final hasPermission = await requestPermission();
       if (!hasPermission) return _result;
@@ -341,9 +365,7 @@ class ContactBackupService {
       _logger.info('Scan: loaded ${contacts.length} contacts');
 
       final groups = findDuplicateGroups(contacts);
-      final entries = groups
-          .map(buildMergeEntry)
-          .toList();
+      final entries = groups.map(buildMergeEntry).toList();
 
       // 存疑组与可自动合并组分开统计，供 UI 展示
       final autoMergeable = entries.where((e) => e.group.canAutoMerge).length;
@@ -409,18 +431,19 @@ class ContactBackupService {
         return null;
       }
 
-      final files = resp.data!.files
-          .where((f) => f.name.toLowerCase().endsWith('.vcf'))
-          .map(
-            (f) => BackupFileInfo(
-              fileId: f.id,
-              name: f.name,
-              size: f.size.toInt(),
-              updatedAt: f.updatedAt.toDateTime(),
-            ),
-          )
-          .toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      final files =
+          resp.data!.files
+              .where((f) => f.name.toLowerCase().endsWith('.vcf'))
+              .map(
+                (f) => BackupFileInfo(
+                  fileId: f.id,
+                  name: f.name,
+                  size: f.size.toInt(),
+                  updatedAt: f.updatedAt.toDateTime(),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
       _updateStatus(status: ContactBackupStatus.idle);
       _logger.info('Found ${files.length} backup files');
@@ -854,7 +877,10 @@ class ContactBackupService {
       final remaining = await FlutterContacts.getAll(
         properties: ContactProperties.none,
       );
-      final remainingIds = remaining.map((c) => c.id).whereType<String>().toSet();
+      final remainingIds = remaining
+          .map((c) => c.id)
+          .whereType<String>()
+          .toSet();
       for (final id in ids) {
         if (remainingIds.contains(id)) {
           blocked.add(id);
@@ -980,10 +1006,7 @@ class ContactBackupService {
 
     final log = await ContactUndoService.read();
     if (log == null || log.isEmpty) {
-      return const MergeOutcome(
-        success: false,
-        errorMessage: '没有可用的撤销点',
-      );
+      return const MergeOutcome(success: false, errorMessage: '没有可用的撤销点');
     }
 
     if (!await requestWritePermission()) {
@@ -1008,8 +1031,10 @@ class ContactBackupService {
       );
       existingIds.addAll(current.map((c) => c.id).whereType<String>());
     } catch (e) {
-      _logger.warning('Undo: failed to read current ids, '
-          'will skip recreate-verification: $e');
+      _logger.warning(
+        'Undo: failed to read current ids, '
+        'will skip recreate-verification: $e',
+      );
     }
 
     // 1) 重建被删除的联系人（id 置 null，由系统重新分配并更新 contact_uri）
@@ -1088,8 +1113,10 @@ class ContactBackupService {
       if (!await dir.exists()) return;
       final files = await dir
           .list()
-          .where((e) =>
-              e is File && p.basename(e.path).startsWith('contacts_backup_'))
+          .where(
+            (e) =>
+                e is File && p.basename(e.path).startsWith('contacts_backup_'),
+          )
           .cast<File>()
           .toList();
       if (files.length <= keep) return;

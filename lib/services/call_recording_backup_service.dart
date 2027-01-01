@@ -112,6 +112,7 @@ class CallRecordingBackupService {
 
   CallRecordingBackupConfig _config = const CallRecordingBackupConfig();
   CallRecordingBackupResult _result = const CallRecordingBackupResult();
+  String? _configScope;
 
   final _controller = StreamController<CallRecordingBackupResult>.broadcast();
   Stream<CallRecordingBackupResult> get statusStream => _controller.stream;
@@ -121,7 +122,10 @@ class CallRecordingBackupService {
   CallRecordingBackupService._(this._localStorage) : _logger = getLogger();
 
   static Future<CallRecordingBackupService> instance() async {
-    if (_instance != null) return _instance!;
+    if (_instance != null) {
+      await _instance!._ensureCurrentAccount();
+      return _instance!;
+    }
     final storage = GetIt.I.get<LocalStorage>();
     _instance = CallRecordingBackupService._(storage);
     await _instance!._loadConfig();
@@ -133,18 +137,28 @@ class CallRecordingBackupService {
   bool get isRunning => _isRunning;
 
   Future<void> _loadConfig() async {
-    final saved = _localStorage.settingsBox.get(_configKey);
-    if (saved != null) {
-      _config = CallRecordingBackupConfig.fromJson(
-        Map<String, dynamic>.from(saved as Map),
-      );
-      _result = CallRecordingBackupResult(lastRunAt: _config.lastRunAt);
-    }
+    _configScope = _localStorage.backupScopeId;
+    final saved = _localStorage.getBackupSetting(_configKey);
+    _config = saved != null
+        ? CallRecordingBackupConfig.fromJson(
+            Map<String, dynamic>.from(saved as Map),
+          )
+        : const CallRecordingBackupConfig();
+    _result = CallRecordingBackupResult(lastRunAt: _config.lastRunAt);
+  }
+
+  /// 账号切换后重新加载，不能用上一账号的目标目录 / 记录做增量判断。
+  Future<void> _ensureCurrentAccount() async {
+    if (_localStorage.backupScopeId == _configScope) return;
+    await _loadConfig();
   }
 
   Future<void> _saveConfig() async {
-    await _localStorage.settingsBox.put(_configKey, _config.toJson());
+    await _localStorage.saveBackupSetting(_configKey, _config.toJson());
   }
+
+  /// 当前账号作用域内的备份记录配置 ID。
+  String get _backupConfigId => _localStorage.backupConfigId(configId);
 
   /// 设置录音源目录
   Future<void> setSourceDir(String dir) async {
@@ -278,7 +292,9 @@ class CallRecordingBackupService {
     all.sort((a, b) {
       final ta = a.name.recordedAt;
       final tb = b.name.recordedAt;
-      if (ta == null && tb == null) return a.displayName.compareTo(b.displayName);
+      if (ta == null && tb == null) {
+        return a.displayName.compareTo(b.displayName);
+      }
       if (ta == null) return 1;
       if (tb == null) return -1;
       return tb.compareTo(ta);
@@ -287,7 +303,7 @@ class CallRecordingBackupService {
     final toBackup = <CallRecordingCandidate>[];
     for (final candidate in all) {
       final record = await storage.getBackupFileRecord(
-        configId,
+        _backupConfigId,
         candidate.relativePath,
       );
       final need = shouldBackupRecording(
@@ -309,6 +325,7 @@ class CallRecordingBackupService {
 
   /// 执行备份：扫描 + 批量建上传任务。
   Future<CallRecordingBackupResult> startBackup() async {
+    await _ensureCurrentAccount();
     if (isDesktop()) {
       _emit(
         CallRecordingBackupResult(
@@ -336,6 +353,22 @@ class CallRecordingBackupService {
     _isRunning = true;
 
     try {
+      // 目标目录可能之后被删除/移入回收站；先校验，避免扫完录音、导出
+      // 副本后才在上传阶段失败。
+      final targetProblem = await validateBackupTargetFolder(
+        _config.targetParentId,
+      );
+      if (targetProblem != null) {
+        _emit(
+          CallRecordingBackupResult(
+            status: CallRecordingStatus.error,
+            errorMessage: targetProblem,
+            lastRunAt: _config.lastRunAt,
+          ),
+        );
+        return _result;
+      }
+
       if (!await hasDirectoryAccess()) {
         _emit(
           CallRecordingBackupResult(
@@ -395,7 +428,8 @@ class CallRecordingBackupService {
         _emit(
           CallRecordingBackupResult(
             status: CallRecordingStatus.error,
-            errorMessage: '无法读取录音文件（已扫描到 ${scanResult.all.length} 个，'
+            errorMessage:
+                '无法读取录音文件（已扫描到 ${scanResult.all.length} 个，'
                 '但导出副本失败，请确认已授予音频/存储读取权限）',
             totalFiles: scanResult.all.length,
             lastRunAt: _config.lastRunAt,
@@ -427,7 +461,7 @@ class CallRecordingBackupService {
             // BackgroundService._syncBackupRecordOnComplete 据此把
             // backup_file_records 置为 completed。不设 tags 会导致
             // 记录永远停在 pending，进而每次都被判定为"需重传"
-            tags: '$configId|${candidate.relativePath}',
+            tags: '$_backupConfigId|${candidate.relativePath}',
             // 文件名带号码与时间，不同录音不会同名；同名才覆盖
             overwrite: true,
             createdAt: now,
@@ -435,7 +469,7 @@ class CallRecordingBackupService {
         );
         records.add({
           'id': _uuid.v4(),
-          'config_id': configId,
+          'config_id': _backupConfigId,
           'relative_path': candidate.relativePath,
           'file_size': candidate.fileSize,
           'modified_at': candidate.modifiedAt,
@@ -598,7 +632,7 @@ class CallRecordingBackupService {
   Future<void> cleanupUploadedCopies() async {
     try {
       final storage = await Sqlite3Storage.instance();
-      final records = await storage.getBackupFileRecords(configId);
+      final records = await storage.getBackupFileRecords(_backupConfigId);
       final done = <String>{};
       for (final r in records) {
         final status = r['status'] as int?;
@@ -608,10 +642,9 @@ class CallRecordingBackupService {
         }
       }
       if (done.isEmpty) return;
-      final res = await _recordingChannel.invokeMethod<int>(
-        'cleanupExports',
-        {'names': done.toList()},
-      );
+      final res = await _recordingChannel.invokeMethod<int>('cleanupExports', {
+        'names': done.toList(),
+      });
       if (res != null && res > 0) {
         _logger.info('CallRecording: cleaned $res uploaded copies');
       }
@@ -643,7 +676,7 @@ class CallRecordingBackupService {
     await bgService.addUploadTasksBatch(batch);
     for (final record in records) {
       final existing = await storage.getBackupFileRecord(
-        configId,
+        _backupConfigId,
         record['relative_path'] as String,
       );
       if (existing != null) {

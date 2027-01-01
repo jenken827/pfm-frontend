@@ -27,16 +27,17 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
   void initState() {
     super.initState();
     // 排序：可自动合并且不存疑的在前，存疑居中，不可合并的最后
-    _entries = [...widget.scan.entries]..sort((a, b) {
-      int rank(MergePlanEntry e) {
-        if (!e.group.canAutoMerge) return 2;
-        return e.group.hasConflict ? 1 : 0;
-      }
+    _entries = [...widget.scan.entries]
+      ..sort((a, b) {
+        int rank(MergePlanEntry e) {
+          if (!e.group.canAutoMerge) return 2;
+          return e.group.hasConflict ? 1 : 0;
+        }
 
-      final r = rank(a).compareTo(rank(b));
-      if (r != 0) return r;
-      return b.group.size.compareTo(a.group.size);
-    });
+        final r = rank(a).compareTo(rank(b));
+        if (r != 0) return r;
+        return b.group.size.compareTo(a.group.size);
+      });
 
     // 默认勾选：可自动合并 且 不存疑
     _selected = {
@@ -45,16 +46,13 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
     };
   }
 
-  int get _mergeableCount =>
-      _entries.where((e) => e.group.canAutoMerge).length;
+  int get _mergeableCount => _entries.where((e) => e.group.canAutoMerge).length;
 
   int get _selectedCount => _selected.length;
 
   /// 选中组将删除的联系人总数
-  int get _willDeleteCount => _selected.fold(
-    0,
-    (s, i) => s + _entries[i].merged.deletedIds.length,
-  );
+  int get _willDeleteCount =>
+      _selected.fold(0, (s, i) => s + _entries[i].merged.deletedIds.length);
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +92,8 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
               padding: const EdgeInsets.only(bottom: 96),
               children: [
                 _buildSummary(al),
-                for (var i = 0; i < _entries.length; i++) _buildGroupTile(i, al),
+                for (var i = 0; i < _entries.length; i++)
+                  _buildGroupTile(i, al),
               ],
             ),
       bottomNavigationBar: _entries.isEmpty ? null : _buildBottomBar(al),
@@ -103,19 +102,18 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
 
   Widget _buildEmpty(AppLocalizations al) {
     final cs = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.check_circle_outline, size: 64, color: PfmColors.success),
+          Icon(Icons.check_circle_outline, size: 64, color: palette.success),
           const SizedBox(height: 16),
           Text(al.contactMerge_noDuplicates, style: PfmTypography.titleMedium),
           const SizedBox(height: 8),
           Text(
             al.contactMerge_scannedCount(widget.scan.totalContacts),
-            style: PfmTypography.bodySmall.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: PfmTypography.bodySmall.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -124,6 +122,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
 
   Widget _buildSummary(AppLocalizations al) {
     final cs = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(
@@ -133,7 +132,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.content_copy, color: PfmColors.primary),
+                Icon(Icons.content_copy, color: cs.primary),
                 const SizedBox(width: 8),
                 Text(
                   al.contactMerge_foundGroups(widget.scan.entries.length),
@@ -149,7 +148,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
               Icons.merge_type,
               al.contactMerge_statMergeable,
               '${widget.scan.autoMergeableCount}',
-              PfmColors.primary,
+              cs.primary,
             ),
             if (widget.scan.suspiciousCount > 0)
               _statRow(
@@ -157,7 +156,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
                 Icons.help_outline,
                 al.contactMerge_statSuspicious,
                 '${widget.scan.suspiciousCount}',
-                PfmColors.warning,
+                palette.warning,
               ),
             if (widget.scan.blockedCount > 0)
               _statRow(
@@ -165,7 +164,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
                 Icons.block,
                 al.contactMerge_statBlocked,
                 '${widget.scan.blockedCount}',
-                PfmColors.error,
+                cs.error,
               ),
             const SizedBox(height: 8),
             Text(
@@ -217,6 +216,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
     final entry = _entries[index];
     final g = entry.group;
     final cs = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     final blocked = !g.canAutoMerge;
     final checked = _selected.contains(index);
 
@@ -257,7 +257,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
                   else
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                      child: Icon(Icons.block, size: 20, color: PfmColors.error),
+                      child: Icon(Icons.block, size: 20, color: cs.error),
                     ),
                   Expanded(
                     child: Column(
@@ -276,8 +276,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
                               al.contactMerge_memberCount(g.size),
                               cs.onSurfaceVariant,
                             ),
-                            for (final r in g.reason)
-                              _chip(cs, r, PfmColors.primary),
+                            for (final r in g.reason) _chip(cs, r, cs.primary),
                           ],
                         ),
                       ],
@@ -287,9 +286,9 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
               ),
               // 存疑 / 阻止原因
               if (blocked)
-                _warnBox(cs, entry.group.mergeBlockedReason!, PfmColors.error)
+                _warnBox(cs, entry.group.mergeBlockedReason!, cs.error)
               else if (g.hasConflict)
-                _warnBox(cs, g.conflictReason ?? '', PfmColors.warning),
+                _warnBox(cs, g.conflictReason ?? '', palette.warning),
             ],
           ),
         ),
@@ -297,12 +296,9 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
     );
   }
 
-  Widget _buildBeforeAfter(
-    MergePlanEntry entry,
-    ColorScheme cs,
-    bool blocked,
-  ) {
+  Widget _buildBeforeAfter(MergePlanEntry entry, ColorScheme cs, bool blocked) {
     final al = AppLocalizations.of(context);
+    final palette = PfmColors.of(context);
     final before = entry.beforeNames.join('  /  ');
     final after = entry.merged.name;
     final phoneInfo = entry.beforePhoneCount == entry.merged.phones.length
@@ -314,9 +310,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
       children: [
         Text(
           before,
-          style: PfmTypography.bodyMedium.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
+          style: PfmTypography.bodyMedium.copyWith(color: cs.onSurfaceVariant),
         ),
         const SizedBox(height: 2),
         Row(
@@ -324,7 +318,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
             Icon(
               Icons.arrow_downward,
               size: 14,
-              color: blocked ? PfmColors.error : PfmColors.success,
+              color: blocked ? cs.error : palette.success,
             ),
             const SizedBox(width: 4),
             Expanded(
@@ -332,7 +326,7 @@ class _ContactMergePreviewPageState extends State<ContactMergePreviewPage> {
                 after,
                 style: PfmTypography.bodyMedium.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: blocked ? PfmColors.error : PfmColors.success,
+                  color: blocked ? cs.error : palette.success,
                 ),
               ),
             ),

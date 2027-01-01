@@ -51,7 +51,9 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
         _accounts = result.data!.accounts;
         if (result.data!.davUrl.isNotEmpty) _davUrl = result.data!.davUrl;
       } else {
-        _error = result.message ?? AppLocalizations.of(context).webdavAccount_loadFailed;
+        _error =
+            result.message ??
+            AppLocalizations.of(context).webdavAccount_loadFailed;
       }
     });
   }
@@ -129,7 +131,10 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
   /// 重置密码：成功后弹出一次性密码
   Future<void> _resetPassword(WebdavAccountInfo account) async {
     final al = AppLocalizations.of(context);
-    final ok = await _confirm(al.webdavAccount_resetPassword, al.webdavAccount_resetConfirm);
+    final ok = await _confirm(
+      al.webdavAccount_resetPassword,
+      al.webdavAccount_resetConfirm,
+    );
     if (!ok || !mounted) return;
 
     final result = await _repo.resetWebdavAccountPassword(id: account.id);
@@ -245,10 +250,7 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: _buildBody(al),
-      ),
+      body: RefreshIndicator(onRefresh: _load, child: _buildBody(al)),
     );
   }
 
@@ -261,7 +263,11 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
         padding: const EdgeInsets.all(PfmSpacing.lg),
         children: [
           const SizedBox(height: PfmSpacing.xl),
-          Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+          Icon(
+            Icons.error_outline,
+            size: 48,
+            color: Theme.of(context).colorScheme.error,
+          ),
           const SizedBox(height: PfmSpacing.md),
           Text(_error!, textAlign: TextAlign.center),
           const SizedBox(height: PfmSpacing.md),
@@ -281,7 +287,10 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
       children: [
         _buildServerCard(al),
         const SizedBox(height: PfmSpacing.lg),
-        if (_accounts.isEmpty) _buildEmpty(al) else ..._accounts.map(_buildAccountCard),
+        if (_accounts.isEmpty)
+          _buildEmpty(al)
+        else
+          ..._accounts.map(_buildAccountCard),
       ],
     );
   }
@@ -297,17 +306,32 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
               children: [
                 const Icon(Icons.cloud_outlined),
                 const SizedBox(width: PfmSpacing.sm),
-                Text(al.webdavAccount_serverUrl, style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  al.webdavAccount_serverUrl,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ],
             ),
             const SizedBox(height: PfmSpacing.sm),
-            SelectableText(_serverUrl, style: const TextStyle(fontFamily: 'monospace')),
+            SelectableText(
+              _serverUrl,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
             const SizedBox(height: PfmSpacing.sm),
-            Text(al.webdavAccount_serverUrlHint, style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              al.webdavAccount_serverUrlHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: PfmSpacing.xs),
-            Text(al.webdavAccount_isolationNote, style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              al.webdavAccount_isolationNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: PfmSpacing.xs),
-            Text(al.webdavAccount_pathNote, style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              al.webdavAccount_pathNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: PfmSpacing.sm),
             Align(
               alignment: Alignment.centerRight,
@@ -334,7 +358,10 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: PfmSpacing.md),
-          Text(al.webdavAccount_empty, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            al.webdavAccount_empty,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: PfmSpacing.sm),
           Text(
             al.webdavAccount_emptyHint,
@@ -360,10 +387,15 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
     return Card(
       margin: const EdgeInsets.only(bottom: PfmSpacing.md),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: PfmSpacing.lg, vertical: PfmSpacing.sm),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: PfmSpacing.lg,
+          vertical: PfmSpacing.sm,
+        ),
         leading: Icon(
           account.readOnly ? Icons.visibility_outlined : Icons.sync_outlined,
-          color: account.enabled ? PfmColors.primary : colorScheme.onSurfaceVariant,
+          color: account.enabled
+              ? colorScheme.primary
+              : colorScheme.onSurfaceVariant,
         ),
         title: Text(title),
         subtitle: Column(
@@ -371,7 +403,9 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
           children: [
             const SizedBox(height: PfmSpacing.xs),
             Text('${al.webdavAccount_username}: ${account.username}'),
-            Text('${al.webdavAccount_folder}: ${account.hasRootPath() ? account.rootPath : '-'}'),
+            Text(
+              '${al.webdavAccount_folder}: ${account.hasRootPath() ? account.rootPath : '-'}',
+            ),
             const SizedBox(height: PfmSpacing.xs),
             Wrap(
               spacing: PfmSpacing.sm,
@@ -420,7 +454,10 @@ class _WebdavAccountPageState extends State<WebdavAccountPage> {
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'edit', child: Text(al.common_edit)),
-            PopupMenuItem(value: 'reset', child: Text(al.webdavAccount_resetPassword)),
+            PopupMenuItem(
+              value: 'reset',
+              child: Text(al.webdavAccount_resetPassword),
+            ),
             PopupMenuItem(value: 'delete', child: Text(al.common_delete)),
           ],
         ),
@@ -471,7 +508,8 @@ class _WebdavAccountFormDialog extends StatefulWidget {
   final String initialFolderId;
 
   @override
-  State<_WebdavAccountFormDialog> createState() => _WebdavAccountFormDialogState();
+  State<_WebdavAccountFormDialog> createState() =>
+      _WebdavAccountFormDialogState();
 }
 
 class _WebdavAccountFormDialogState extends State<_WebdavAccountFormDialog> {
@@ -522,9 +560,9 @@ class _WebdavAccountFormDialogState extends State<_WebdavAccountFormDialog> {
   void _submit() {
     final al = AppLocalizations.of(context);
     if (_rootFileId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.webdavAccount_folderRequired)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(al.webdavAccount_folderRequired)));
       return;
     }
     Navigator.of(context).pop(
@@ -545,7 +583,9 @@ class _WebdavAccountFormDialogState extends State<_WebdavAccountFormDialog> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return AlertDialog(
-      title: Text(_isCreate ? al.webdavAccount_createTitle : al.webdavAccount_editTitle),
+      title: Text(
+        _isCreate ? al.webdavAccount_createTitle : al.webdavAccount_editTitle,
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

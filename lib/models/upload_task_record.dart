@@ -31,6 +31,11 @@ class UploadTaskRecord {
   // 是否覆盖同名文件
   bool overwrite;
 
+  /// 所属账号作用域（服务器 + 用户）；由 TransferStorage 在入队时写入。
+  ///
+  /// 本地任务队列按账号隔离，切换账号后列表和调度器都只看当前作用域。
+  String? accountScope;
+
   UploadTaskRecord({
     required this.id,
     required this.filepath,
@@ -50,6 +55,7 @@ class UploadTaskRecord {
     this.retryCount = 0,
     this.tags,
     this.overwrite = false,
+    this.accountScope,
   }) : createdAt = createdAt ?? DateTime.now();
 
   /// 上传进度（0-100）
@@ -101,6 +107,7 @@ class UploadTaskRecord {
       'speed': speed,
       'tags': tags,
       'overwrite': overwrite ? 1 : 0,
+      'account_scope': accountScope,
     };
   }
 
@@ -130,6 +137,7 @@ class UploadTaskRecord {
       speed: json['speed'] ?? 0,
       tags: json['tags'],
       overwrite: json['overwrite'] == 1,
+      accountScope: json['account_scope'],
     );
   }
 

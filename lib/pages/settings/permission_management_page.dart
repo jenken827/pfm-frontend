@@ -113,7 +113,7 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
           children: [
             Text(
               _errorMessage!,
-              style: const TextStyle(color: PfmColors.error),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
@@ -263,12 +263,13 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
     double ratio,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     final usedStr = formatCapacityString(usedBytes);
     final quotaStr = isUnlimited ? '不限' : formatCapacityString(quotaBytes);
     final barColor = ratio > 0.9
-        ? PfmColors.error
+        ? colorScheme.error
         : ratio > 0.7
-        ? PfmColors.warning
+        ? palette.warning
         : colorScheme.primary;
 
     return Column(
@@ -412,11 +413,19 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
     final chips = providerIds.map((id) {
       final matched = _providers.where((p) => p.id == id).toList();
       if (matched.isEmpty) {
-        return _ProviderChipData('已删除(#$id)', available: false, tooltip: '该存储提供者已被删除，重新保存分配后会从绑定中移除');
+        return _ProviderChipData(
+          '已删除(#$id)',
+          available: false,
+          tooltip: '该存储提供者已被删除，重新保存分配后会从绑定中移除',
+        );
       }
       final p = matched.first;
       if (!p.enabled) {
-        return _ProviderChipData('${p.name}（已禁用）', available: false, tooltip: '该存储提供者已禁用，上传/下载时会被跳过');
+        return _ProviderChipData(
+          '${p.name}（已禁用）',
+          available: false,
+          tooltip: '该存储提供者已禁用，上传/下载时会被跳过',
+        );
       }
       return _ProviderChipData(p.name, available: true);
     }).toList();
@@ -439,7 +448,9 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,
           );
-          return c.tooltip == null ? chip : Tooltip(message: c.tooltip!, child: chip);
+          return c.tooltip == null
+              ? chip
+              : Tooltip(message: c.tooltip!, child: chip);
         }),
       ],
     );
@@ -554,16 +565,14 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
     if (result.success) {
       if (mounted) {
         final rootId = result.data?.rootFileId ?? '';
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('根目录已分配: $rootId')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('根目录已分配: $rootId')));
       }
       _loadData();
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('分配失败: ${result.message}')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('分配失败: ${result.message}')));
       }
     }
   }
@@ -575,16 +584,14 @@ class _PermissionManagementPageState extends State<PermissionManagementPage> {
     );
     if (result.success) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('配额已更新')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('配额已更新')));
       }
       _loadData(); // 刷新列表
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('更新失败: ${result.message}')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('更新失败: ${result.message}')));
       }
     }
   }

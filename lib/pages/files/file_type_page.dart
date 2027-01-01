@@ -6,6 +6,7 @@ import 'package:pfm_proto/native/enum.pbenum.dart';
 import 'package:pfm_proto/native/file.pb.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/design/design_tokens.dart';
+import 'package:pfm/design/file_type_style.dart';
 import 'package:pfm/utils/format.dart';
 import 'package:pfm/pages/files/file_preview_page.dart';
 
@@ -126,7 +127,7 @@ class _FileTypePageState extends State<FileTypePage> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            _getFileIcon(widget.fileType),
+            PfmFileTypeStyles.ofValue(context, widget.fileType).icon,
             size: 64,
             color: colorScheme.onSurfaceVariant,
           ),
@@ -181,6 +182,7 @@ class _FileTypePageState extends State<FileTypePage> {
       file.type.value,
       AppLocalizations.of(context),
     );
+    final fileStyle = PfmFileTypeStyles.ofValue(context, file.type.value);
 
     return Card(
       elevation: 0,
@@ -193,14 +195,10 @@ class _FileTypePageState extends State<FileTypePage> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: _getFileColor(file.type.value).withValues(alpha: 0.1),
+            color: fileStyle.background,
             borderRadius: BorderRadius.circular(PfmRadius.sm),
           ),
-          child: Icon(
-            _getFileIcon(file.type.value),
-            color: _getFileColor(file.type.value),
-            size: 20,
-          ),
+          child: Icon(fileStyle.icon, color: fileStyle.foreground, size: 20),
         ),
         title: Text(
           file.name,
@@ -264,48 +262,6 @@ class _FileTypePageState extends State<FileTypePage> {
         return al.fileType_application;
       default:
         return '文件';
-    }
-  }
-
-  IconData _getFileIcon(int fileType) {
-    switch (fileType) {
-      case 2:
-        return Icons.image;
-      case 3:
-        return Icons.video_file;
-      case 4:
-        return Icons.audio_file;
-      case 5:
-        return Icons.description;
-      case 6:
-        return Icons.archive;
-      case 7:
-        return Icons.font_download;
-      case 8:
-        return Icons.android;
-      default:
-        return Icons.insert_drive_file;
-    }
-  }
-
-  Color _getFileColor(int fileType) {
-    switch (fileType) {
-      case 2:
-        return PfmColors.primary;
-      case 3:
-        return PfmColors.warning;
-      case 4:
-        return PfmColors.success;
-      case 5:
-        return PfmColors.info;
-      case 6:
-        return PfmColors.error;
-      case 7:
-        return const Color(0xFF9C27B0);
-      case 8:
-        return const Color(0xFF607D8B);
-      default:
-        return PfmColors.primary;
     }
   }
 }

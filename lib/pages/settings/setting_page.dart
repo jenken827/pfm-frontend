@@ -5,6 +5,7 @@ import 'package:pfm/api/fm_repository.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm/pages/settings/about_page.dart';
+import 'package:pfm/pages/settings/app_credential_page.dart';
 import 'package:pfm/pages/settings/device_backup_page.dart';
 import 'package:pfm/router/router.dart';
 import 'package:pfm/services/services.dart';
@@ -101,8 +102,6 @@ class _SettingPageState extends State<SettingPage> {
                 children: [
                   _SettingsTile(
                     icon: Icons.dns_outlined,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
                     title: 'API Server',
                     subtitle: ls.fileServer ?? al.common_notConfigured,
                     onTap: isLoggedIn
@@ -112,8 +111,6 @@ class _SettingPageState extends State<SettingPage> {
                   const Divider(height: 1, indent: 56),
                   _SettingsTile(
                     icon: Icons.person_outline,
-                    iconBackground: PfmColors.documentSurface,
-                    iconColor: PfmColors.document,
                     title: al.settings_currentUser,
                     subtitle: ls.user?.name ?? al.common_notLoggedIn,
                     avatarUrl: isLoggedIn
@@ -155,8 +152,6 @@ class _SettingPageState extends State<SettingPage> {
                 children: [
                   _SettingsTile(
                     icon: Icons.palette_outlined,
-                    iconBackground: PfmColors.imageSurface,
-                    iconColor: PfmColors.image,
                     title: al.settings_themeSetting,
                     subtitle: al.settings_themeSubtitle,
                     onTap: () => const ThemeSettingRoute().push(context),
@@ -164,8 +159,6 @@ class _SettingPageState extends State<SettingPage> {
                   const Divider(height: 1, indent: 56),
                   _SettingsTile(
                     icon: Icons.language,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
                     title: al.settings_languageSetting,
                     subtitle: al.settings_languageSubtitle,
                     onTap: () => _showLanguageDialog(context),
@@ -173,8 +166,6 @@ class _SettingPageState extends State<SettingPage> {
                   const Divider(height: 1, indent: 56),
                   _SettingsTile(
                     icon: Icons.tune_outlined,
-                    iconBackground: PfmColors.videoSurface,
-                    iconColor: PfmColors.video,
                     title: al.settings_uploadSetting,
                     subtitle: al.settings_uploadSubtitle,
                     onTap: () => _showUploadSettingsDialog(context),
@@ -192,8 +183,6 @@ class _SettingPageState extends State<SettingPage> {
                 children: [
                   _SettingsTile(
                     icon: Icons.link_outlined,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
                     title: al.shareManage_title,
                     subtitle: al.shareManage_subtitle,
                     onTap: () => const ShareManageRoute().push(context),
@@ -202,18 +191,26 @@ class _SettingPageState extends State<SettingPage> {
                   // WebDAV 账号：为第三方客户端分配独立凭据 + 独立目录（普通用户自助）
                   _SettingsTile(
                     icon: Icons.key_outlined,
-                    iconBackground: PfmColors.successSurface,
-                    iconColor: PfmColors.success,
                     title: al.settings_webdavAccounts,
                     subtitle: al.settings_webdavAccountsSubtitle,
                     onTap: () => const WebdavAccountRoute().push(context),
                   ),
                   const Divider(height: 1, indent: 56),
+                  // 应用凭据：Homekeeper 等外部应用授权后的凭据管理（普通用户自助）
+                  _SettingsTile(
+                    icon: Icons.link,
+                    title: al.settings_appCredentials,
+                    subtitle: al.settings_appCredentialsSubtitle,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AppCredentialPage(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
                   // MCP 令牌：给 AI 客户端分配只读/读写令牌 + 可见目录（普通用户自助）
                   _SettingsTile(
                     icon: Icons.smart_toy_outlined,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
                     title: al.settings_mcpTokens,
                     subtitle: al.settings_mcpTokensSubtitle,
                     onTap: () => const McpTokenRoute().push(context),
@@ -222,8 +219,6 @@ class _SettingPageState extends State<SettingPage> {
                   if (_isAdmin) ...[
                     _SettingsTile(
                       icon: Icons.storage_outlined,
-                      iconBackground: PfmColors.primarySurface,
-                      iconColor: PfmColors.primary,
                       title: al.settings_storageProvider,
                       subtitle: al.settings_storageProviderSubtitle,
                       onTap: () =>
@@ -232,8 +227,6 @@ class _SettingPageState extends State<SettingPage> {
                     const Divider(height: 1, indent: 56),
                     _SettingsTile(
                       icon: Icons.dns_outlined,
-                      iconBackground: PfmColors.successSurface,
-                      iconColor: PfmColors.success,
                       title: al.settings_serverBackup,
                       subtitle: al.settings_serverBackupSubtitle,
                       onTap: () => const ServerBackupRoute().push(context),
@@ -246,8 +239,6 @@ class _SettingPageState extends State<SettingPage> {
                   if (isDesktop()) ...[
                     _SettingsTile(
                       icon: Icons.phone_android_outlined,
-                      iconBackground: PfmColors.archiveSurface,
-                      iconColor: PfmColors.archive,
                       title: al.settings_autoBackup,
                       subtitle: al.settings_autoBackupSubtitle,
                       onTap: () => const ClientBackupRoute().push(context),
@@ -259,8 +250,6 @@ class _SettingPageState extends State<SettingPage> {
                     const Divider(height: 1, indent: 56),
                     _SettingsTile(
                       icon: Icons.photo_library_outlined,
-                      iconBackground: PfmColors.imageSurface,
-                      iconColor: PfmColors.image,
                       title: al.settings_albumBackup,
                       subtitle: al.settings_albumBackupSubtitle,
                       onTap: () => const AlbumBackupRoute().push(context),
@@ -271,8 +260,6 @@ class _SettingPageState extends State<SettingPage> {
                       const Divider(height: 1, indent: 56),
                       _SettingsTile(
                         icon: Icons.contacts_outlined,
-                        iconBackground: PfmColors.documentSurface,
-                        iconColor: PfmColors.document,
                         title: al.settings_contactBackup,
                         subtitle: al.settings_contactBackupSubtitle,
                         onTap: () => const ContactBackupRoute().push(context),
@@ -280,8 +267,6 @@ class _SettingPageState extends State<SettingPage> {
                       const Divider(height: 1, indent: 56),
                       _SettingsTile(
                         icon: Icons.sms_outlined,
-                        iconBackground: PfmColors.primarySurface,
-                        iconColor: PfmColors.primary,
                         title: al.settings_deviceBackup,
                         subtitle: al.settings_deviceBackupSubtitle,
                         onTap: () => Navigator.push(
@@ -297,8 +282,6 @@ class _SettingPageState extends State<SettingPage> {
                     const Divider(height: 1, indent: 56),
                     _SettingsTile(
                       icon: Icons.security,
-                      iconBackground: PfmColors.errorSurface,
-                      iconColor: PfmColors.error,
                       title: al.permission_title,
                       subtitle: al.permission_subtitle,
                       onTap: () =>
@@ -318,8 +301,6 @@ class _SettingPageState extends State<SettingPage> {
                 children: [
                   _SettingsTile(
                     icon: Icons.speed_outlined,
-                    iconBackground: PfmColors.warningSurface,
-                    iconColor: PfmColors.warning,
                     title: al.settings_logLevel,
                     subtitle: al.settings_logLevelSubtitle,
                     onTap: () => _showLogLevelDialog(context),
@@ -327,8 +308,6 @@ class _SettingPageState extends State<SettingPage> {
                   const Divider(height: 1, indent: 56),
                   _SettingsTile(
                     icon: Icons.description_outlined,
-                    iconBackground: PfmColors.documentSurface,
-                    iconColor: PfmColors.document,
                     title: al.settings_viewLog,
                     subtitle: al.settings_viewLogSubtitle,
                     onTap: () => const LogRoute().push(context),
@@ -336,8 +315,6 @@ class _SettingPageState extends State<SettingPage> {
                   const Divider(height: 1, indent: 56),
                   _SettingsTile(
                     icon: Icons.bug_report_outlined,
-                    iconBackground: PfmColors.warningSurface,
-                    iconColor: PfmColors.warning,
                     title: al.settings_exportLog,
                     subtitle: al.settings_exportLogSubtitle,
                     onTap: () => _exportLogs(context),
@@ -345,8 +322,6 @@ class _SettingPageState extends State<SettingPage> {
                   const Divider(height: 1, indent: 56),
                   _SettingsTile(
                     icon: Icons.info_outline,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
                     title: al.settings_about,
                     subtitle: al.settings_aboutSubtitle,
                     onTap: () => Navigator.push(
@@ -366,8 +341,6 @@ class _SettingPageState extends State<SettingPage> {
             Card(
               child: _SettingsTile(
                 icon: Icons.logout,
-                iconBackground: PfmColors.errorSurface,
-                iconColor: PfmColors.error,
                 title: al.settings_logout,
                 subtitle: al.settings_logoutSubtitle,
                 onTap: () => _showLogoutDialog(context),
@@ -607,9 +580,8 @@ class _SettingPageState extends State<SettingPage> {
               await ls.saveDownloadConcurrency(downloadCon.clamp(1, 10));
               if (ctx.mounted) {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(
-                  ctx,
-                ).showSnackBar(const SnackBar(content: Text('传输设置已保存')));
+                ScaffoldMessenger.of(ctx)
+                    .showSnackBar(const SnackBar(content: Text('传输设置已保存')));
               }
             },
             child: const Text('保存'),
@@ -624,9 +596,8 @@ class _SettingPageState extends State<SettingPage> {
       final files = await getLogFiles();
       if (files.isEmpty) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('暂无日志文件')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('暂无日志文件')));
         }
         return;
       }
@@ -662,9 +633,8 @@ class _SettingPageState extends State<SettingPage> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('导出失败: $e')));
       }
     }
   }
@@ -677,8 +647,6 @@ class _SettingsTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.iconColor,
-    this.iconBackground,
     this.avatarUrl,
   });
 
@@ -686,8 +654,6 @@ class _SettingsTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final Color? iconColor;
-  final Color? iconBackground;
 
   /// 有值时用头像图替代左侧图标（当前用户条目用）
   final String? avatarUrl;
@@ -709,7 +675,6 @@ class _SettingsTile extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: iconBackground ?? colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(PfmRadius.sm),
               ),
               clipBehavior: Clip.antiAlias,
@@ -718,17 +683,10 @@ class _SettingsTile extends StatelessWidget {
                       avatarUrl!,
                       fit: BoxFit.cover,
                       // 加载失败（未设置头像/网络问题）退化为图标
-                      errorBuilder: (context, error, stack) => Icon(
-                        icon,
-                        color: iconColor ?? colorScheme.onSurfaceVariant,
-                        size: 18,
-                      ),
+                      errorBuilder: (context, error, stack) =>
+                          Icon(icon, color: colorScheme.primary, size: 18),
                     )
-                  : Icon(
-                      icon,
-                      color: iconColor ?? colorScheme.onSurfaceVariant,
-                      size: 18,
-                    ),
+                  : Icon(icon, color: colorScheme.primary, size: 18),
             ),
             const SizedBox(width: PfmSpacing.md),
             Expanded(

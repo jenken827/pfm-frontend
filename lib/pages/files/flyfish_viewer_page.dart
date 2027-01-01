@@ -184,7 +184,11 @@ class _FlyfishViewerPageState extends State<FlyfishViewerPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.open_in_browser, size: 64, color: Colors.blue[400]),
+            Icon(
+              Icons.open_in_browser,
+              size: 64,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(height: 16),
             Text(
               al.flyfish_willOpenInBrowser,
@@ -225,7 +229,11 @@ class _FlyfishViewerPageState extends State<FlyfishViewerPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.error,
+                ),
                 const SizedBox(height: 16),
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 16),

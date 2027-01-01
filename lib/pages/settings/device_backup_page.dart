@@ -136,8 +136,9 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
       : _config.targetFolderName;
 
   /// 当前页签对应的短信/通话类型（录音页签下无意义，调用方须先判断）
-  DeviceBackupType get _type =>
-      _tab == DeviceBackupTab.sms ? DeviceBackupType.sms : DeviceBackupType.callLog;
+  DeviceBackupType get _type => _tab == DeviceBackupTab.sms
+      ? DeviceBackupType.sms
+      : DeviceBackupType.callLog;
 
   DeviceBackupResult get _result =>
       _tab == DeviceBackupTab.sms ? _smsResult : _callResult;
@@ -152,9 +153,7 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
       // （cannot upload file to root directory），故前置提示，
       // 避免用户白等一次导出+上传才发现没选目录
       if (_config.targetParentId.isEmpty) {
-        await _showMissingConfigDialog([
-          al.contactBackup_backupTo,
-        ]);
+        await _showMissingConfigDialog([al.contactBackup_backupTo]);
         return;
       }
       await _service.startBackup(_type);
@@ -261,9 +260,8 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
               Icon(
                 Icons.phone_android,
                 size: 64,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.onSurfaceVariant
+                    .withValues(alpha: 0.5),
               ),
               const SizedBox(height: 16),
               Text(
@@ -278,9 +276,8 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
                 al.contactBackup_mobileOnlyDesc,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.5),
                 ),
               ),
             ],
@@ -339,14 +336,12 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
                   child: ElevatedButton.icon(
                     onPressed: _isBusy ? null : _startBackup,
                     icon: const Icon(Icons.backup),
-                    label: Text(
-                      switch (_tab) {
-                        DeviceBackupTab.sms => al.deviceBackup_backupSms,
-                        DeviceBackupTab.callLog => al.deviceBackup_backupCallLog,
-                        DeviceBackupTab.callRecording =>
-                          al.callRecording_backupNow,
-                      },
-                    ),
+                    label: Text(switch (_tab) {
+                      DeviceBackupTab.sms => al.deviceBackup_backupSms,
+                      DeviceBackupTab.callLog => al.deviceBackup_backupCallLog,
+                      DeviceBackupTab.callRecording =>
+                        al.callRecording_backupNow,
+                    }),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
@@ -366,6 +361,8 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
 
   Widget _buildStatusCard() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     final isSms = _tab == DeviceBackupTab.sms;
     Color statusColor;
     String statusText;
@@ -373,19 +370,17 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
 
     switch (_result.status) {
       case DeviceBackupStatus.idle:
-        statusColor = Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        statusColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
         statusText = al.contactBackup_statusReady;
         statusIcon = isSms ? Icons.sms_outlined : Icons.call_outlined;
         break;
       case DeviceBackupStatus.loading:
-        statusColor = PfmColors.primary;
+        statusColor = colorScheme.primary;
         statusText = al.contactBackup_statusLoading;
         statusIcon = Icons.hourglass_empty;
         break;
       case DeviceBackupStatus.exporting:
-        statusColor = PfmColors.primary;
+        statusColor = colorScheme.primary;
         statusText = al.deviceBackup_statusExporting(
           _result.exportedCount,
           _result.totalCount,
@@ -393,27 +388,27 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
         statusIcon = Icons.import_export;
         break;
       case DeviceBackupStatus.uploading:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.contactBackup_statusUploading;
         statusIcon = Icons.cloud_upload;
         break;
       case DeviceBackupStatus.completed:
-        statusColor = PfmColors.success;
+        statusColor = palette.success;
         statusText = al.contactBackup_statusCompleted;
         statusIcon = Icons.check_circle;
         break;
       case DeviceBackupStatus.skipped:
-        statusColor = PfmColors.success;
+        statusColor = palette.success;
         statusText = al.contactBackup_statusSkipped;
         statusIcon = Icons.check_circle_outline;
         break;
       case DeviceBackupStatus.error:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.contactBackup_statusFailed;
         statusIcon = Icons.error_outline;
         break;
       case DeviceBackupStatus.noPermission:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.contactBackup_needPermission;
         statusIcon = Icons.lock_outline;
         break;
@@ -447,9 +442,9 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
                           _result.errorMessage!,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -459,9 +454,9 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
                           al.deviceBackup_totalCount(_result.totalCount),
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -529,6 +524,7 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
   /// 录音页签的内容区块：状态卡 + 源目录行 + 说明
   List<Widget> _buildRecordingSections() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     return [
       _buildRecordingStatusCard(),
       ListTile(
@@ -555,13 +551,13 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
             children: [
               Row(
                 children: [
-                  Icon(Icons.info_outline, color: PfmColors.primary),
+                  Icon(Icons.info_outline, color: colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     al.contactBackup_instructions,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: PfmColors.primary,
+                      color: colorScheme.primary,
                     ),
                   ),
                 ],
@@ -583,45 +579,45 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
   /// 故展示"待上传/已建任务"的数量而非单条记录数。
   Widget _buildRecordingStatusCard() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     Color statusColor;
     String statusText;
     IconData statusIcon;
 
     switch (_recordingResult.status) {
       case CallRecordingStatus.idle:
-        statusColor = Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        statusColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
         statusText = al.contactBackup_statusReady;
         statusIcon = Icons.mic_none;
         break;
       case CallRecordingStatus.scanning:
-        statusColor = PfmColors.primary;
+        statusColor = colorScheme.primary;
         statusText = al.callRecording_statusScanning;
         statusIcon = Icons.search;
         break;
       case CallRecordingStatus.uploading:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.contactBackup_statusUploading;
         statusIcon = Icons.cloud_upload;
         break;
       case CallRecordingStatus.completed:
-        statusColor = PfmColors.success;
+        statusColor = palette.success;
         statusText = al.contactBackup_statusCompleted;
         statusIcon = Icons.check_circle;
         break;
       case CallRecordingStatus.error:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.contactBackup_statusFailed;
         statusIcon = Icons.error_outline;
         break;
       case CallRecordingStatus.noPermission:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.contactBackup_needPermission;
         statusIcon = Icons.lock_outline;
         break;
       case CallRecordingStatus.notConfigured:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.callRecording_statusNotConfigured;
         statusIcon = Icons.settings;
         break;
@@ -655,9 +651,9 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
                           _recordingResult.errorMessage!,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -670,9 +666,9 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
                           ),
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -740,6 +736,7 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
 
   Widget _buildInfoCard() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Padding(
@@ -749,13 +746,13 @@ class _DeviceBackupPageState extends State<DeviceBackupPage>
           children: [
             Row(
               children: [
-                Icon(Icons.info_outline, color: PfmColors.primary),
+                Icon(Icons.info_outline, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   al.contactBackup_instructions,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: PfmColors.primary,
+                    color: colorScheme.primary,
                   ),
                 ),
               ],

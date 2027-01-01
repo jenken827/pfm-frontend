@@ -32,8 +32,8 @@ class ClientBackupService {
 
   /// 获取所有客户端备份配置
   List<ClientBackupConfig> getConfigs() {
-    final box = GetIt.I<LocalStorage>().settingsBox;
-    final data = box.get(_configsKey);
+    final ls = GetIt.I<LocalStorage>();
+    final data = ls.getBackupSetting(_configsKey);
     if (data == null) return [];
     if (data is List) {
       return data
@@ -49,8 +49,11 @@ class ClientBackupService {
 
   /// 保存所有配置
   Future<void> saveConfigs(List<ClientBackupConfig> configs) async {
-    final box = GetIt.I<LocalStorage>().settingsBox;
-    await box.put(_configsKey, configs.map((c) => c.toJson()).toList());
+    final ls = GetIt.I<LocalStorage>();
+    await ls.saveBackupSetting(
+      _configsKey,
+      configs.map((c) => c.toJson()).toList(),
+    );
   }
 
   /// 添加配置
@@ -106,6 +109,12 @@ class ClientBackupService {
     final configs = getConfigs();
     final config = configs.firstWhere((c) => c.id == configId);
     if (!config.enabled) return (0, 0, 0);
+
+    // 目标目录可能之后被删除/移入回收站；开始扫描前先确认它仍可用。
+    final targetProblem = await validateBackupTargetFolder(config.targetDirId);
+    if (targetProblem != null) {
+      throw BackupTargetException(targetProblem);
+    }
 
     final storage = await Sqlite3Storage.instance();
     final transferStorage = await TransferStorage.instance();

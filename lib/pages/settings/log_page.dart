@@ -266,9 +266,8 @@ class _LogPageState extends State<LogPage> {
     if (!ok || !mounted) return;
     await clearAllLogs();
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(al.log_clearDone)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(al.log_clearDone)));
     await _load();
   }
 
@@ -297,10 +296,7 @@ class _LogPageState extends State<LogPage> {
                   ),
                   const SizedBox(width: PfmSpacing.sm),
                   Expanded(
-                    child: Text(
-                      al.log_title,
-                      style: PfmTypography.titleLarge,
-                    ),
+                    child: Text(al.log_title, style: PfmTypography.titleLarge),
                   ),
                   IconButton(
                     tooltip: al.log_refresh,
@@ -347,9 +343,7 @@ class _LogPageState extends State<LogPage> {
                   onPressed: () => _searchController.clear(),
                 ),
           isDense: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 8,
@@ -379,26 +373,16 @@ class _LogPageState extends State<LogPage> {
       child: Row(
         children: [
           for (final (label, value) in sources)
-            _filterChip(
-              label,
-              value,
-              _sourceFilter,
-              (v) {
-                _sourceFilter = v;
-                _applyFilter();
-              },
-            ),
+            _filterChip(label, value, _sourceFilter, (v) {
+              _sourceFilter = v;
+              _applyFilter();
+            }),
           const SizedBox(width: PfmSpacing.xs),
           for (final (label, value) in levels)
-            _filterChip(
-              label,
-              value,
-              _levelFilter,
-              (v) {
-                _levelFilter = v;
-                _applyFilter();
-              },
-            ),
+            _filterChip(label, value, _levelFilter, (v) {
+              _levelFilter = v;
+              _applyFilter();
+            }),
         ],
       ),
     );
@@ -471,6 +455,8 @@ class _LogPageState extends State<LogPage> {
 
   Widget _buildEntry(BuildContext context, int index) {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     final e = _filtered[index];
     final isNative = e.source == 'native';
     return Padding(
@@ -488,8 +474,8 @@ class _LogPageState extends State<LogPage> {
               style: PfmTypography.labelSmall.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
                 color: isNative
-                    ? PfmColors.warning
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ? palette.warning
+                    : colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -530,9 +516,8 @@ class _LogPageState extends State<LogPage> {
     final text = entries.map(_formatEntry).join('\n');
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(al.log_copyDone(entries.length))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(al.log_copyDone(entries.length))));
   }
 
   String _formatEntry(_LogEntry e) =>
@@ -540,12 +525,18 @@ class _LogPageState extends State<LogPage> {
       '${e.message}';
 
   Widget _levelBadge(_LogEntry e) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     final (Color bg, Color fg, String label) = switch (e.levelName) {
-      'error' => (PfmColors.errorSurface, PfmColors.error, 'ERR'),
-      'warning' => (PfmColors.warningSurface, PfmColors.warning, 'WRN'),
-      'debug' => (PfmColors.primarySurface, PfmColors.primary, 'DBG'),
-      'verbose' => (Colors.grey.shade200, Colors.grey.shade700, 'VRB'),
-      _ => (PfmColors.infoSurface, PfmColors.info, 'INF'),
+      'error' => (colorScheme.errorContainer, colorScheme.error, 'ERR'),
+      'warning' => (palette.warningSurface, palette.warning, 'WRN'),
+      'debug' => (colorScheme.primaryContainer, colorScheme.primary, 'DBG'),
+      'verbose' => (
+        colorScheme.surfaceContainerHighest,
+        colorScheme.onSurfaceVariant,
+        'VRB',
+      ),
+      _ => (palette.infoSurface, palette.info, 'INF'),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

@@ -67,9 +67,7 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
 
       final selected = await Navigator.push<List<MergePlanEntry>>(
         context,
-        MaterialPageRoute(
-          builder: (_) => ContactMergePreviewPage(scan: scan),
-        ),
+        MaterialPageRoute(builder: (_) => ContactMergePreviewPage(scan: scan)),
       );
       if (!mounted || selected == null || selected.isEmpty) return;
 
@@ -136,15 +134,14 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
       final files = await _backupService.listBackupFiles();
       if (!mounted) return;
       if (files == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.contactRestore_loadFailed)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(al.contactRestore_loadFailed)));
         return;
       }
       if (files.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.contactRestore_noFiles)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.contactRestore_noFiles)));
         return;
       }
 
@@ -154,9 +151,8 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
 
       // 3) 下载 + 解析 + 规划（只读）
       // 用 snackbar 提示耗时操作已开始（下载 + 解析可能数秒）
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.contactRestore_downloading)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.contactRestore_downloading)));
       final plan = await _backupService.planRestoreFromBackup(picked.fileId);
       if (!mounted) return;
       if (plan == null) {
@@ -169,9 +165,9 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
       }
 
       if (!plan.hasChanges) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.contactRestore_nothingToDo)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(al.contactRestore_nothingToDo)));
         return;
       }
 
@@ -292,9 +288,8 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
     final info = await ContactUndoService.info();
     if (!mounted) return;
     if (info == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.contactMerge_undoNone)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.contactMerge_undoNone)));
       return;
     }
 
@@ -362,7 +357,7 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
             Text(
               al.contactMerge_keepUndoHint,
               style: PfmTypography.bodySmall.copyWith(
-                color: PfmColors.primary,
+                color: Theme.of(ctx).colorScheme.primary,
               ),
             ),
           ],
@@ -409,9 +404,8 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
               Icon(
                 Icons.phone_android,
                 size: 64,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.onSurfaceVariant
+                    .withValues(alpha: 0.5),
               ),
               const SizedBox(height: 16),
               Text(
@@ -426,9 +420,8 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
                 al.contactBackup_mobileOnlyDesc,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.5),
                 ),
               ),
             ],
@@ -545,25 +538,25 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
 
   Widget _buildStatusCard() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     Color statusColor;
     String statusText;
     IconData statusIcon;
 
     switch (_result.status) {
       case ContactBackupStatus.idle:
-        statusColor = Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        statusColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
         statusText = al.contactBackup_statusReady;
         statusIcon = Icons.contacts_outlined;
         break;
       case ContactBackupStatus.loading:
-        statusColor = PfmColors.primary;
+        statusColor = colorScheme.primary;
         statusText = al.contactBackup_statusLoading;
         statusIcon = Icons.hourglass_empty;
         break;
       case ContactBackupStatus.exporting:
-        statusColor = PfmColors.primary;
+        statusColor = colorScheme.primary;
         statusText = al.contactBackup_statusExporting(
           _result.exportedContacts,
           _result.totalContacts,
@@ -571,27 +564,27 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
         statusIcon = Icons.import_export;
         break;
       case ContactBackupStatus.uploading:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.contactBackup_statusUploading;
         statusIcon = Icons.cloud_upload;
         break;
       case ContactBackupStatus.completed:
-        statusColor = PfmColors.success;
+        statusColor = palette.success;
         statusText = al.contactBackup_statusCompleted;
         statusIcon = Icons.check_circle;
         break;
       case ContactBackupStatus.skipped:
-        statusColor = PfmColors.success;
+        statusColor = palette.success;
         statusText = al.contactBackup_statusSkipped;
         statusIcon = Icons.check_circle_outline;
         break;
       case ContactBackupStatus.error:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.contactBackup_statusFailed;
         statusIcon = Icons.error_outline;
         break;
       case ContactBackupStatus.noPermission:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.contactBackup_needPermission;
         statusIcon = Icons.lock_outline;
         break;
@@ -625,9 +618,9 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
                           _result.errorMessage!,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -637,9 +630,9 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
                           al.contactBackup_totalContacts(_result.totalContacts),
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -677,6 +670,7 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
 
   Widget _buildInfoCard() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Padding(
@@ -686,13 +680,13 @@ class _ContactBackupPageState extends State<ContactBackupPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.info_outline, color: PfmColors.primary),
+                Icon(Icons.info_outline, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   al.contactBackup_instructions,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: PfmColors.primary,
+                    color: colorScheme.primary,
                   ),
                 ),
               ],

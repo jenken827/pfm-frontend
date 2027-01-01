@@ -9,6 +9,7 @@ import 'package:pfm_proto/native/permission.pb.dart';
 import 'package:pfm/services/recent_files_storage.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/design/design_tokens.dart';
+import 'package:pfm/design/file_type_style.dart';
 import 'package:pfm/design/components/components.dart';
 import 'package:pfm/utils/format.dart';
 import 'package:pfm/router/router.dart';
@@ -155,10 +156,11 @@ class _HomeIndexPageState extends State<HomeIndexPage> {
     final ratio = isUnlimited ? 0.0 : (usedBytes / quotaBytes).clamp(0.0, 1.0);
     final usedStr = formatCapacityString(usedBytes);
     final quotaStr = isUnlimited ? '不限' : formatCapacityString(quotaBytes);
+    final palette = PfmColors.of(context);
     final barColor = ratio > 0.9
-        ? PfmColors.error
+        ? colorScheme.error
         : ratio > 0.7
-        ? PfmColors.warning
+        ? palette.warning
         : colorScheme.primary;
 
     return Container(
@@ -215,53 +217,19 @@ class _HomeIndexPageState extends State<HomeIndexPage> {
     bool isMobile,
   ) {
     final categories = [
+      _CategoryItem(label: al.fileType_image, fileType: FileType.IMAGE),
+      _CategoryItem(label: al.fileType_video, fileType: FileType.VIDEO),
+      _CategoryItem(label: al.fileType_audio, fileType: FileType.AUDIO),
+      _CategoryItem(label: al.fileType_document, fileType: FileType.DOCUMENT),
+      _CategoryItem(label: al.fileType_archive, fileType: FileType.ARCHIVE),
+      _CategoryItem(label: al.fileType_font, fileType: FileType.FONT),
       _CategoryItem(
-        icon: Icons.image_outlined,
-        label: al.fileType_image,
-        fileType: FileType.IMAGE,
-        color: PfmColors.primary,
-      ),
-      _CategoryItem(
-        icon: Icons.video_file_outlined,
-        label: al.fileType_video,
-        fileType: FileType.VIDEO,
-        color: PfmColors.warning,
-      ),
-      _CategoryItem(
-        icon: Icons.audio_file_outlined,
-        label: al.fileType_audio,
-        fileType: FileType.AUDIO,
-        color: PfmColors.success,
-      ),
-      _CategoryItem(
-        icon: Icons.description_outlined,
-        label: al.fileType_document,
-        fileType: FileType.DOCUMENT,
-        color: PfmColors.info,
-      ),
-      _CategoryItem(
-        icon: Icons.archive_outlined,
-        label: al.fileType_archive,
-        fileType: FileType.ARCHIVE,
-        color: PfmColors.error,
-      ),
-      _CategoryItem(
-        icon: Icons.font_download_outlined,
-        label: al.fileType_font,
-        fileType: FileType.FONT,
-        color: const Color(0xFF9C27B0), // Purple
-      ),
-      _CategoryItem(
-        icon: Icons.android_outlined,
         label: al.fileType_application,
         fileType: FileType.APPLICATION,
-        color: const Color(0xFF607D8B), // Blue Grey
       ),
       _CategoryItem(
-        icon: Icons.folder_outlined,
         label: al.home_allFiles,
         fileType: FileType.FILE_TYPE_UNKNOWN,
-        color: colorScheme.onSurfaceVariant,
       ),
     ];
 
@@ -289,6 +257,12 @@ class _HomeIndexPageState extends State<HomeIndexPage> {
     _CategoryItem category,
     ColorScheme colorScheme,
   ) {
+    final categoryStyle = PfmFileTypeStyles.of(
+      context,
+      category.fileType == FileType.FILE_TYPE_UNKNOWN
+          ? FileType.FOLDER
+          : category.fileType,
+    );
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -307,10 +281,14 @@ class _HomeIndexPageState extends State<HomeIndexPage> {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: category.color.withValues(alpha: 0.1),
+                  color: categoryStyle.background,
                   borderRadius: BorderRadius.circular(PfmRadius.md),
                 ),
-                child: Icon(category.icon, size: 28, color: category.color),
+                child: Icon(
+                  categoryStyle.icon,
+                  size: 28,
+                  color: categoryStyle.foreground,
+                ),
               ),
               const SizedBox(height: PfmSpacing.md),
               Text(
@@ -424,20 +402,17 @@ class _HomeIndexPageState extends State<HomeIndexPage> {
     final fileName = file['fileName'] as String? ?? '';
     final fileSize = file['fileSize'] as int? ?? 0;
     final fileType = file['fileType'] as int? ?? 0;
+    final fileStyle = PfmFileTypeStyles.ofValue(context, fileType);
 
     return ListTile(
       leading: Container(
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: _getFileTypeColorByInt(fileType).withValues(alpha: 0.1),
+          color: fileStyle.background,
           borderRadius: BorderRadius.circular(PfmRadius.sm),
         ),
-        child: Icon(
-          _getFileTypeIconByInt(fileType),
-          color: _getFileTypeColorByInt(fileType),
-          size: 20,
-        ),
+        child: Icon(fileStyle.icon, color: fileStyle.foreground, size: 20),
       ),
       title: Text(
         fileName,
@@ -507,63 +482,12 @@ class _HomeIndexPageState extends State<HomeIndexPage> {
       context.push('/files/detail', extra: protoFile);
     }
   }
-
-  /// 获取文件类型图标（int 版本）
-  IconData _getFileTypeIconByInt(int type) {
-    switch (type) {
-      case 2:
-        return Icons.image;
-      case 3:
-        return Icons.video_file;
-      case 4:
-        return Icons.audio_file;
-      case 1:
-        return Icons.description;
-      case 5:
-        return Icons.archive;
-      case 6:
-        return Icons.font_download;
-      case 7:
-        return Icons.android;
-      default:
-        return Icons.insert_drive_file;
-    }
-  }
-
-  /// 获取文件类型颜色（int 版本）
-  Color _getFileTypeColorByInt(int type) {
-    switch (type) {
-      case 2:
-        return PfmColors.primary;
-      case 3:
-        return PfmColors.warning;
-      case 4:
-        return PfmColors.success;
-      case 1:
-        return PfmColors.info;
-      case 5:
-        return PfmColors.error;
-      case 6:
-        return const Color(0xFF9C27B0);
-      case 7:
-        return const Color(0xFF607D8B);
-      default:
-        return PfmColors.primary;
-    }
-  }
 }
 
 /// 分类项数据类
 class _CategoryItem {
-  final IconData icon;
   final String label;
   final FileType fileType;
-  final Color color;
 
-  const _CategoryItem({
-    required this.icon,
-    required this.label,
-    required this.fileType,
-    required this.color,
-  });
+  const _CategoryItem({required this.label, required this.fileType});
 }

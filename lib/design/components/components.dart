@@ -633,7 +633,10 @@ class PfmDialogs {
           ),
           FilledButton(
             style: isDestructive
-                ? FilledButton.styleFrom(backgroundColor: PfmColors.error)
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
+                  )
                 : null,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(confirmLabel ?? '确定'),

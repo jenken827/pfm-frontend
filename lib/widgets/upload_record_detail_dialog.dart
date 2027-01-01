@@ -5,6 +5,7 @@ import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm_proto/native/upload.pb.dart';
 import 'package:pfm_proto/native/enum.pbenum.dart';
 import 'package:pfm/utils/format.dart';
+import 'package:pfm/design/design_tokens.dart';
 
 /// 上传记录详情对话框
 class UploadRecordDetailDialog extends StatefulWidget {
@@ -76,15 +77,16 @@ class _UploadRecordDetailDialogState extends State<UploadRecordDetailDialog> {
   }
 
   Color _getStatusColor(LocationStatus status) {
+    final palette = PfmColors.of(context);
     switch (status) {
       case LocationStatus.PPENDING:
         return Theme.of(context).colorScheme.onSurfaceVariant;
       case LocationStatus.PUPLOADING:
-        return Colors.blue;
+        return Theme.of(context).colorScheme.primary;
       case LocationStatus.PCOMPLETED:
-        return Colors.green;
+        return palette.success;
       case LocationStatus.PFAILED:
-        return Colors.red;
+        return Theme.of(context).colorScheme.error;
       default:
         return Theme.of(context).colorScheme.onSurfaceVariant;
     }
@@ -117,13 +119,14 @@ class _UploadRecordDetailDialogState extends State<UploadRecordDetailDialog> {
   }
 
   Color _getCacheStatusColor(CacheStatus status) {
+    final palette = PfmColors.of(context);
     switch (status) {
       case CacheStatus.UNCACHED:
-        return Colors.orange;
+        return palette.warning;
       case CacheStatus.CACHING:
-        return Colors.blue;
+        return Theme.of(context).colorScheme.primary;
       case CacheStatus.CACHED:
-        return Colors.green;
+        return palette.success;
       default:
         return Theme.of(context).colorScheme.onSurfaceVariant;
     }
@@ -247,9 +250,8 @@ class _UploadRecordDetailDialogState extends State<UploadRecordDetailDialog> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: _getStatusColor(
-                      location.status,
-                    ).withValues(alpha: 0.1),
+                    color: _getStatusColor(location.status)
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -280,9 +282,8 @@ class _UploadRecordDetailDialogState extends State<UploadRecordDetailDialog> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: _getCacheStatusColor(
-                        location.cacheStatus,
-                      ).withValues(alpha: 0.1),
+                      color: _getCacheStatusColor(location.cacheStatus)
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(

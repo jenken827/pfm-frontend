@@ -29,44 +29,53 @@ class _ClientBackupPageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(al.clientBackup_title), centerTitle: true),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showCreateDialog(context),
-        child: const Icon(Icons.add),
-      ),
-      body: BlocBuilder<ClientBackupBloc, ClientBackupState>(
-        builder: (context, state) {
-          if (state.configs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.phone_android_outlined,
-                    size: 48,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    al.clientBackup_noTasks,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return BlocListener<ClientBackupBloc, ClientBackupState>(
+      listenWhen: (previous, current) =>
+          current.status == ClientBackupStatus.failure &&
+          current.message != null &&
+          current.message!.isNotEmpty,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(state.message!)));
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(al.clientBackup_title), centerTitle: true),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => _showCreateDialog(context),
+          child: const Icon(Icons.add),
+        ),
+        body: BlocBuilder<ClientBackupBloc, ClientBackupState>(
+          builder: (context, state) {
+            if (state.configs.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.phone_android_outlined,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.5),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(height: 12),
+                    Text(
+                      al.clientBackup_noTasks,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.only(bottom: PfmSpacing.fabClearance),
+              itemCount: state.configs.length,
+              itemBuilder: (context, index) =>
+                  _ClientBackupTaskTile(config: state.configs[index]),
             );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
-            itemCount: state.configs.length,
-            itemBuilder: (context, index) =>
-                _ClientBackupTaskTile(config: state.configs[index]),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -108,9 +117,8 @@ class _ClientBackupTaskTile extends StatelessWidget {
                   size: 20,
                   color: config.enabled
                       ? Theme.of(context).colorScheme.primary
-                      : Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      : Theme.of(context).colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.5),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -124,7 +132,7 @@ class _ClientBackupTaskTile extends StatelessWidget {
                     label: config.lastBackupCount > 0
                         ? '${config.lastBackupCount} 文件'
                         : al.clientBackup_synced,
-                    color: PfmColors.success,
+                    color: PfmColors.of(context).success,
                   ),
               ],
             ),

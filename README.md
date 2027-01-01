@@ -1,3 +1,5 @@
+[English](README.en.md) | 简体中文
+
 # 云坞（CloudDock）
 
 pfm 的 Flutter 客户端（Android / iOS / HarmonyOS NEXT / Windows / macOS / Linux），以及可选的
@@ -52,7 +54,8 @@ puro flutter pub get          # 或 ./dev.sh get
 ./dev.sh all              # 依赖 → 代码生成 → 分析 → 构建
 ```
 
-`build` / `all` 会自动把 `pubspec.yaml` 的版本号补成「语义版本 + 日期构建号」，并把交付包按
+`build` / `all` 会自动把 `pubspec.yaml` 的构建号补成当天日期（若 pubspec 里已显式写入更高的
+构建号则保留），并把交付包按
 `clouddock_<版本>_<YYYYMMDD>-<短commit8>_<平台>.<扩展名>` 拷到 `release/`（该目录不进版本控制）。
 
 推送前至少跑一遍分析；`.github/workflows/ci.yml` 在每次 push / PR 时跑 analyze 与 test，

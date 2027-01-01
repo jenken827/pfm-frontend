@@ -1,14 +1,20 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:pfm/models/models.dart';
-import 'package:pfm_proto/native/enum.pb.dart';
+import 'package:pfm/services/local_storage.dart';
 import 'package:pfm/services/logger.dart';
+import 'package:pfm_proto/native/enum.pb.dart';
 
 /// Hive-based storage for upload/download tasks.
 ///
 /// Uses per-key locking instead of database-level locking,
 /// eliminating contention under high concurrency (8+ uploads).
 /// backup_file_records remains in Sqlite3Storage (complex queries).
+///
+/// 上传、下载任务都按「服务器 + 用户」作用域隔离。切换账号后旧作用域的
+/// 任务既不会出现在列表里，也不会被后台调度器取走。
 class TransferStorage {
   static const _uploadBoxName = 'upload_tasks';
   static const _downloadBoxName = 'download_tasks';
@@ -16,12 +22,13 @@ class TransferStorage {
   static TransferStorage? _instance;
   late Box<Map> _uploadBox;
   late Box<Map> _downloadBox;
+  late final String? Function() _scopeProvider;
 
-  TransferStorage._();
+  TransferStorage._(this._scopeProvider);
 
   static Future<TransferStorage> instance() async {
     if (_instance != null) return _instance!;
-    _instance = TransferStorage._();
+    _instance = TransferStorage._(_defaultAccountScope);
     _instance!._uploadBox = await Hive.openBox<Map>(_uploadBoxName);
     _instance!._downloadBox = await Hive.openBox<Map>(_downloadBoxName);
     getLogger().info(
@@ -32,14 +39,69 @@ class TransferStorage {
     return _instance!;
   }
 
+  static String? _defaultAccountScope() {
+    if (!GetIt.I.isRegistered<LocalStorage>()) return null;
+    return GetIt.I<LocalStorage>().accountScopeId;
+  }
+
+  /// 仅测试使用：直接注入已打开的 box 和作用域读取器。
+  @visibleForTesting
+  static TransferStorage openForTesting({
+    required Box<Map> uploadBox,
+    required Box<Map> downloadBox,
+    required String? Function() currentScope,
+  }) {
+    final storage = TransferStorage._(currentScope);
+    storage._uploadBox = uploadBox;
+    storage._downloadBox = downloadBox;
+    return storage;
+  }
+
+  String get _scope {
+    final value = _scopeProvider();
+    return (value == null || value.isEmpty) ? 'signed_out' : value;
+  }
+
+  bool _inScope(Map raw, String scope) => raw['account_scope'] == scope;
+
+  Map? _scopedGet(Box<Map> box, String id, String scope) {
+    final raw = box.get(id);
+    if (raw == null || !_inScope(raw, scope)) return null;
+    return raw;
+  }
+
+  List<String> _scopedKeys(Box<Map> box, String scope) {
+    final keys = <String>[];
+    for (final key in box.keys) {
+      if (key is! String) continue;
+      final raw = box.get(key);
+      if (raw != null && _inScope(raw, scope)) {
+        keys.add(key);
+      }
+    }
+    return keys;
+  }
+
+  Iterable<Map> _scopedValues(Box<Map> box, String scope) sync* {
+    for (final key in _scopedKeys(box, scope)) {
+      final raw = box.get(key);
+      if (raw != null) yield raw;
+    }
+  }
+
   // ==================== Upload Tasks ====================
 
   Future<void> addUploadTask(UploadTaskRecord task) async {
+    final scope = _scope;
+    task.accountScope = scope;
     await _uploadBox.put(task.id, task.toJson());
   }
 
   Future<void> addUploadTasksBatch(List<UploadTaskRecord> tasks) async {
-    final map = <String, Map>{for (final t in tasks) t.id: t.toJson()};
+    final scope = _scope;
+    final map = <String, Map>{
+      for (final t in tasks) t.id: (t..accountScope = scope).toJson(),
+    };
     await _uploadBox.putAll(map);
   }
 
@@ -56,7 +118,7 @@ class TransferStorage {
     int? speed,
     String? filename,
   }) async {
-    final raw = _uploadBox.get(id);
+    final raw = _scopedGet(_uploadBox, id, _scope);
     if (raw == null) return;
     final existing = Map<String, dynamic>.from(raw);
 
@@ -80,7 +142,7 @@ class TransferStorage {
   }
 
   Future<UploadTaskRecord?> getUploadTaskAsync(String id) async {
-    final raw = _uploadBox.get(id);
+    final raw = _scopedGet(_uploadBox, id, _scope);
     if (raw == null) return null;
     return UploadTaskRecord.fromJson(Map<String, dynamic>.from(raw));
   }
@@ -89,7 +151,7 @@ class TransferStorage {
     int limit = 100,
   }) async {
     final all =
-        _uploadBox.values
+        _scopedValues(_uploadBox, _scope)
             .map((m) => UploadTaskRecord.fromJson(Map<String, dynamic>.from(m)))
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -102,7 +164,7 @@ class TransferStorage {
     int offset = 0,
   }) async {
     final filtered =
-        _uploadBox.values
+        _scopedValues(_uploadBox, _scope)
             .map((m) => UploadTaskRecord.fromJson(Map<String, dynamic>.from(m)))
             .where((t) => t.status == status)
             .toList()
@@ -113,8 +175,8 @@ class TransferStorage {
 
   Future<Map<String, int>> countAllUploadTasks() async {
     int uploading = 0, pending = 0, completed = 0, failed = 0;
-    for (final raw in _uploadBox.values) {
-      final s = (raw)['status'] as int? ?? 0;
+    for (final raw in _scopedValues(_uploadBox, _scope)) {
+      final s = raw['status'] as int? ?? 0;
       if (s == UploadStatus.UPLOADING.value ||
           s == UploadStatus.HASHING.value) {
         uploading++;
@@ -136,7 +198,7 @@ class TransferStorage {
 
   Future<UploadTaskRecord?> getNextPendingUploadTaskAsync() async {
     UploadTaskRecord? earliest;
-    for (final raw in _uploadBox.values) {
+    for (final raw in _scopedValues(_uploadBox, _scope)) {
       final t = UploadTaskRecord.fromJson(Map<String, dynamic>.from(raw));
       if (t.status == UploadStatus.PENDING) {
         if (earliest == null || t.createdAt.isBefore(earliest.createdAt)) {
@@ -149,7 +211,7 @@ class TransferStorage {
 
   Future<int> resetStuckUploadTasks() async {
     int count = 0;
-    for (final key in _uploadBox.keys) {
+    for (final key in _scopedKeys(_uploadBox, _scope)) {
       final raw = _uploadBox.get(key);
       if (raw == null) continue;
       final m = Map<String, dynamic>.from(raw);
@@ -167,18 +229,19 @@ class TransferStorage {
 
   Future<void> deleteUploadTask(String? id) async {
     if (id == null) {
-      await _uploadBox.clear();
-    } else {
+      await _uploadBox.deleteAll(_scopedKeys(_uploadBox, _scope));
+    } else if (_scopedGet(_uploadBox, id, _scope) != null) {
       await _uploadBox.delete(id);
     }
   }
 
   Future<void> clearUploadCompleted() async {
-    final keysToDelete = <dynamic>[];
-    for (final key in _uploadBox.keys) {
+    final scope = _scope;
+    final keysToDelete = <String>[];
+    for (final key in _scopedKeys(_uploadBox, scope)) {
       final raw = _uploadBox.get(key);
       if (raw == null) continue;
-      final s = (raw)['status'] as int? ?? 0;
+      final s = raw['status'] as int? ?? 0;
       if (s == UploadStatus.COMPLETED.value) {
         keysToDelete.add(key);
       }
@@ -187,11 +250,12 @@ class TransferStorage {
   }
 
   Future<void> clearUploadFailed() async {
-    final keysToDelete = <dynamic>[];
-    for (final key in _uploadBox.keys) {
+    final scope = _scope;
+    final keysToDelete = <String>[];
+    for (final key in _scopedKeys(_uploadBox, scope)) {
       final raw = _uploadBox.get(key);
       if (raw == null) continue;
-      final s = (raw)['status'] as int? ?? 0;
+      final s = raw['status'] as int? ?? 0;
       if (s == UploadStatus.FAILED.value || s == UploadStatus.CANCELED.value) {
         keysToDelete.add(key);
       }
@@ -201,7 +265,7 @@ class TransferStorage {
 
   Future<List<String>> retryFailedUploadTasks() async {
     final taskIds = <String>[];
-    for (final key in _uploadBox.keys) {
+    for (final key in _scopedKeys(_uploadBox, _scope)) {
       final raw = _uploadBox.get(key);
       if (raw == null) continue;
       final m = Map<String, dynamic>.from(raw);
@@ -209,7 +273,7 @@ class TransferStorage {
         m['status'] = UploadStatus.PENDING.value;
         m['error_message'] = null;
         await _uploadBox.put(key, m);
-        taskIds.add(key as String);
+        taskIds.add(key);
       }
     }
     return taskIds;
@@ -217,8 +281,8 @@ class TransferStorage {
 
   Future<void> pauseUploadTasks(String? taskId) async {
     if (taskId == null) {
-      // Pause all active tasks
-      for (final key in _uploadBox.keys) {
+      // Pause all active tasks of the current account.
+      for (final key in _scopedKeys(_uploadBox, _scope)) {
         final raw = _uploadBox.get(key);
         if (raw == null) continue;
         final m = Map<String, dynamic>.from(raw);
@@ -231,7 +295,7 @@ class TransferStorage {
         }
       }
     } else {
-      final raw = _uploadBox.get(taskId);
+      final raw = _scopedGet(_uploadBox, taskId, _scope);
       if (raw == null) return;
       final m = Map<String, dynamic>.from(raw);
       m['status'] = UploadStatus.PAUSED.value;
@@ -242,18 +306,18 @@ class TransferStorage {
   Future<List<String>> resumeUploadTasks(String? taskId) async {
     final taskIds = <String>[];
     if (taskId == null) {
-      for (final key in _uploadBox.keys) {
+      for (final key in _scopedKeys(_uploadBox, _scope)) {
         final raw = _uploadBox.get(key);
         if (raw == null) continue;
         final m = Map<String, dynamic>.from(raw);
         if ((m['status'] as int?) == UploadStatus.PAUSED.value) {
           m['status'] = UploadStatus.PENDING.value;
           await _uploadBox.put(key, m);
-          taskIds.add(key as String);
+          taskIds.add(key);
         }
       }
     } else {
-      final raw = _uploadBox.get(taskId);
+      final raw = _scopedGet(_uploadBox, taskId, _scope);
       if (raw != null) {
         final m = Map<String, dynamic>.from(raw);
         m['status'] = UploadStatus.PENDING.value;
@@ -266,7 +330,7 @@ class TransferStorage {
 
   Future<void> cancelUploadTask(String? taskId) async {
     if (taskId == null) {
-      for (final key in _uploadBox.keys) {
+      for (final key in _scopedKeys(_uploadBox, _scope)) {
         final raw = _uploadBox.get(key);
         if (raw == null) continue;
         final m = Map<String, dynamic>.from(raw);
@@ -279,7 +343,7 @@ class TransferStorage {
         }
       }
     } else {
-      final raw = _uploadBox.get(taskId);
+      final raw = _scopedGet(_uploadBox, taskId, _scope);
       if (raw == null) return;
       final m = Map<String, dynamic>.from(raw);
       m['status'] = UploadStatus.CANCELED.value;
@@ -290,10 +354,9 @@ class TransferStorage {
   // ==================== Download Tasks ====================
 
   Future<void> addDownloadTask(DownloadTaskRecord task) async {
-    // 去重：检查是否已有相同文件的任务
-    for (final key in _downloadBox.keys) {
-      final raw = _downloadBox.get(key);
-      if (raw == null) continue;
+    final scope = _scope;
+    // 去重只看当前账号的任务，不能把另一账号的同文件任务当成重复。
+    for (final raw in _scopedValues(_downloadBox, scope)) {
       final m = Map<String, dynamic>.from(raw);
       if (m['file_id'] == task.fileId) {
         final s = m['status'] as int? ?? 0;
@@ -314,6 +377,7 @@ class TransferStorage {
         }
       }
     }
+    task.accountScope = scope;
     await _downloadBox.put(task.id, task.toJson());
   }
 
@@ -329,7 +393,7 @@ class TransferStorage {
     String? contentUri,
     bool clearContentUri = false,
   }) async {
-    final raw = _downloadBox.get(id);
+    final raw = _scopedGet(_downloadBox, id, _scope);
     if (raw == null) return;
     final existing = Map<String, dynamic>.from(raw);
 
@@ -357,7 +421,7 @@ class TransferStorage {
   }
 
   Future<DownloadTaskRecord?> getDownloadTaskAsync(String id) async {
-    final raw = _downloadBox.get(id);
+    final raw = _scopedGet(_downloadBox, id, _scope);
     if (raw == null) return null;
     return DownloadTaskRecord.fromJson(Map<String, dynamic>.from(raw));
   }
@@ -365,7 +429,7 @@ class TransferStorage {
   Future<DownloadTaskRecord?> getUncompletedDownloadTaskByFileId(
     String fileId,
   ) async {
-    for (final raw in _downloadBox.values) {
+    for (final raw in _scopedValues(_downloadBox, _scope)) {
       final m = Map<String, dynamic>.from(raw);
       if (m['file_id'] == fileId) {
         final s = m['status'] as int? ?? 0;
@@ -384,7 +448,7 @@ class TransferStorage {
     int limit = 100,
   }) async {
     final all =
-        _downloadBox.values
+        _scopedValues(_downloadBox, _scope)
             .map(
               (m) => DownloadTaskRecord.fromJson(Map<String, dynamic>.from(m)),
             )
@@ -399,7 +463,7 @@ class TransferStorage {
     int offset = 0,
   }) async {
     final filtered =
-        _downloadBox.values
+        _scopedValues(_downloadBox, _scope)
             .map(
               (m) => DownloadTaskRecord.fromJson(Map<String, dynamic>.from(m)),
             )
@@ -413,8 +477,8 @@ class TransferStorage {
   /// 统计指定状态的下载任务数量
   Future<int> countDownloadTasksByStatus(DownloadStatus status) async {
     int count = 0;
-    for (final raw in _downloadBox.values) {
-      final s = (raw)['status'] as int? ?? 0;
+    for (final raw in _scopedValues(_downloadBox, _scope)) {
+      final s = raw['status'] as int? ?? 0;
       if (s == status.index) {
         count++;
       }
@@ -423,7 +487,7 @@ class TransferStorage {
   }
 
   Future<List<DownloadTaskRecord>> getPendingDownloadTasksAsync() async {
-    return _downloadBox.values
+    return _scopedValues(_downloadBox, _scope)
         .map((m) => DownloadTaskRecord.fromJson(Map<String, dynamic>.from(m)))
         .where((t) => t.status == DownloadStatus.pending)
         .toList()
@@ -431,7 +495,7 @@ class TransferStorage {
   }
 
   Future<List<DownloadTaskRecord>> getPausedDownloadTasksAsync() async {
-    return _downloadBox.values
+    return _scopedValues(_downloadBox, _scope)
         .map((m) => DownloadTaskRecord.fromJson(Map<String, dynamic>.from(m)))
         .where((t) => t.status == DownloadStatus.paused)
         .toList()
@@ -440,7 +504,7 @@ class TransferStorage {
 
   Future<DownloadTaskRecord?> getNextPendingDownloadTaskAsync() async {
     DownloadTaskRecord? earliest;
-    for (final raw in _downloadBox.values) {
+    for (final raw in _scopedValues(_downloadBox, _scope)) {
       final t = DownloadTaskRecord.fromJson(Map<String, dynamic>.from(raw));
       if (t.status == DownloadStatus.pending) {
         if (earliest == null || t.createdAt.isBefore(earliest.createdAt)) {
@@ -453,18 +517,19 @@ class TransferStorage {
 
   Future<void> deleteDownloadTask(String? id) async {
     if (id == null) {
-      await _downloadBox.clear();
-    } else {
+      await _downloadBox.deleteAll(_scopedKeys(_downloadBox, _scope));
+    } else if (_scopedGet(_downloadBox, id, _scope) != null) {
       await _downloadBox.delete(id);
     }
   }
 
   Future<void> clearDownloadCompleted() async {
-    final keysToDelete = <dynamic>[];
-    for (final key in _downloadBox.keys) {
+    final scope = _scope;
+    final keysToDelete = <String>[];
+    for (final key in _scopedKeys(_downloadBox, scope)) {
       final raw = _downloadBox.get(key);
       if (raw == null) continue;
-      final s = (raw)['status'] as int? ?? 0;
+      final s = raw['status'] as int? ?? 0;
       if (s == DownloadStatus.completed.index) {
         keysToDelete.add(key);
       }
@@ -474,7 +539,7 @@ class TransferStorage {
 
   Future<void> pauseDownloadTasks(String? taskId) async {
     if (taskId == null) {
-      for (final key in _downloadBox.keys) {
+      for (final key in _scopedKeys(_downloadBox, _scope)) {
         final raw = _downloadBox.get(key);
         if (raw == null) continue;
         final m = Map<String, dynamic>.from(raw);
@@ -486,7 +551,7 @@ class TransferStorage {
         }
       }
     } else {
-      final raw = _downloadBox.get(taskId);
+      final raw = _scopedGet(_downloadBox, taskId, _scope);
       if (raw == null) return;
       final m = Map<String, dynamic>.from(raw);
       m['status'] = DownloadStatus.paused.index;
@@ -497,18 +562,18 @@ class TransferStorage {
   Future<List<String>> resumeDownloadTasks(String? taskId) async {
     final taskIds = <String>[];
     if (taskId == null) {
-      for (final key in _downloadBox.keys) {
+      for (final key in _scopedKeys(_downloadBox, _scope)) {
         final raw = _downloadBox.get(key);
         if (raw == null) continue;
         final m = Map<String, dynamic>.from(raw);
         if ((m['status'] as int?) == DownloadStatus.paused.index) {
           m['status'] = DownloadStatus.pending.index;
           await _downloadBox.put(key, m);
-          taskIds.add(key as String);
+          taskIds.add(key);
         }
       }
     } else {
-      final raw = _downloadBox.get(taskId);
+      final raw = _scopedGet(_downloadBox, taskId, _scope);
       if (raw != null) {
         final m = Map<String, dynamic>.from(raw);
         m['status'] = DownloadStatus.pending.index;
@@ -521,7 +586,7 @@ class TransferStorage {
 
   Future<void> cancelDownloadTask(String? taskId) async {
     if (taskId == null) {
-      for (final key in _downloadBox.keys) {
+      for (final key in _scopedKeys(_downloadBox, _scope)) {
         final raw = _downloadBox.get(key);
         if (raw == null) continue;
         final m = Map<String, dynamic>.from(raw);
@@ -533,7 +598,7 @@ class TransferStorage {
         }
       }
     } else {
-      final raw = _downloadBox.get(taskId);
+      final raw = _scopedGet(_downloadBox, taskId, _scope);
       if (raw == null) return;
       final m = Map<String, dynamic>.from(raw);
       m['status'] = DownloadStatus.canceled.index;

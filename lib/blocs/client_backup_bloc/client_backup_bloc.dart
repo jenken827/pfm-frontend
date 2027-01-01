@@ -116,7 +116,13 @@ class ClientBackupBloc extends Bloc<ClientBackupEvent, ClientBackupState> {
     ClientBackupTriggerEvent event,
     Emitter<ClientBackupState> emit,
   ) async {
-    emit(state.copyWith(runningConfigId: event.id));
+    emit(
+      state.copyWith(
+        status: ClientBackupStatus.loading,
+        message: '',
+        runningConfigId: event.id,
+      ),
+    );
     try {
       final result = await ClientBackupService.instance.executeBackup(event.id);
       add(ClientBackupLoadEvent());

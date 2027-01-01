@@ -18,6 +18,7 @@ import 'package:pfm/utils/download_dir.dart';
 import 'package:pfm/utils/file_utils.dart';
 import 'package:pfm/utils/platform.dart';
 import 'package:pfm/widgets/zoomable_image_view.dart';
+import 'package:pfm/design/file_type_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 
@@ -646,7 +647,10 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                al.preview_buffering(percent, _formatRate(stats.bytesPerSecond)),
+                al.preview_buffering(
+                  percent,
+                  _formatRate(stats.bytesPerSecond),
+                ),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -691,21 +695,18 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
 
   Widget _buildAudioPreview(BuildContext context) {
     final al = AppLocalizations.of(context);
+    final audioStyle = PfmFileTypeStyles.of(context, FileType.AUDIO);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
+          SizedBox(
             width: 200,
             height: 200,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(100),
-            ),
-            child: const Icon(
-              Icons.audiotrack,
+            child: Icon(
+              audioStyle.icon,
               size: 100,
-              color: Colors.purple,
+              color: audioStyle.foreground,
             ),
           ),
           const SizedBox(height: 24),
@@ -961,9 +962,8 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
         ]);
 
         if (result.success && context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(al.preview_renameSuccess)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(al.preview_renameSuccess)));
           // 返回上一页刷新列表
           context.pop();
         } else if (context.mounted) {
@@ -1011,9 +1011,8 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
         final result = await repo.deleteFile([_currentFile.id]);
 
         if (result.success && context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(al.preview_deleteSuccess)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(al.preview_deleteSuccess)));
           // 返回上一页刷新列表
           context.pop();
         } else if (context.mounted) {

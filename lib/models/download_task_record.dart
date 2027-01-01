@@ -44,6 +44,9 @@ class DownloadTaskRecord {
 
   /// 指定下载的存储提供者 ID（可选，为空则由后端自动选择）
   int? providerId;
+
+  /// 所属账号作用域（服务器 + 用户）；由 TransferStorage 在入队时写入。
+  String? accountScope;
   DateTime createdAt;
   DateTime? completedAt;
 
@@ -63,6 +66,7 @@ class DownloadTaskRecord {
     this.chunkTotal = 0,
     this.workerCount = 3,
     this.providerId,
+    this.accountScope,
     DateTime? createdAt,
     this.completedAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -107,6 +111,7 @@ class DownloadTaskRecord {
       'chunk_total': chunkTotal,
       'worker_count': workerCount,
       'provider_id': providerId,
+      'account_scope': accountScope,
       'created_at': createdAt.toIso8601String(),
       'completed_at': completedAt?.toIso8601String(),
     };
@@ -131,6 +136,7 @@ class DownloadTaskRecord {
       chunkTotal: json['chunk_total'] ?? 0,
       workerCount: json['worker_count'] ?? 3,
       providerId: json['provider_id'],
+      accountScope: json['account_scope'],
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'])
           : DateTime.now(),

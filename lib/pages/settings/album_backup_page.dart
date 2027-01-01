@@ -226,25 +226,25 @@ class _AlbumBackupPageState extends State<AlbumBackupPage> {
 
   Widget _buildStatusCard() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     Color statusColor;
     String statusText;
     IconData statusIcon;
 
     switch (_result.status) {
       case AlbumBackupStatus.idle:
-        statusColor = Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        statusColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
         statusText = al.albumBackup_statusIdle;
         statusIcon = Icons.cloud_upload_outlined;
         break;
       case AlbumBackupStatus.scanning:
-        statusColor = PfmColors.primary;
+        statusColor = colorScheme.primary;
         statusText = al.albumBackup_statusScanning;
         statusIcon = Icons.search;
         break;
       case AlbumBackupStatus.uploading:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.albumBackup_statusBackingUp(
           _result.uploadedPhotos,
           _result.newPhotos,
@@ -252,27 +252,27 @@ class _AlbumBackupPageState extends State<AlbumBackupPage> {
         statusIcon = Icons.cloud_upload;
         break;
       case AlbumBackupStatus.completed:
-        statusColor = PfmColors.success;
+        statusColor = palette.success;
         statusText = al.albumBackup_statusCompleted;
         statusIcon = Icons.cloud_done;
         break;
       case AlbumBackupStatus.error:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.albumBackup_statusFailed;
         statusIcon = Icons.error_outline;
         break;
       case AlbumBackupStatus.noPermission:
-        statusColor = PfmColors.error;
+        statusColor = colorScheme.error;
         statusText = al.albumBackup_needPermission;
         statusIcon = Icons.lock_outline;
         break;
       case AlbumBackupStatus.noNetwork:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.albumBackup_noNetwork;
         statusIcon = Icons.wifi_off;
         break;
       case AlbumBackupStatus.waitingForWifi:
-        statusColor = PfmColors.warning;
+        statusColor = palette.warning;
         statusText = al.albumBackup_waitingWifi;
         statusIcon = Icons.wifi;
         break;
@@ -305,9 +305,9 @@ class _AlbumBackupPageState extends State<AlbumBackupPage> {
                           _result.errorMessage!,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                     ],

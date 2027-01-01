@@ -14,4 +14,5 @@ export 'transfer/transfer_page.dart';
 export 'settings/setting_page.dart';
 export 'settings/log_page.dart';
 export 'settings/share_manage_page.dart';
+export 'settings/app_credential_page.dart';
 export 'login/login_page.dart';

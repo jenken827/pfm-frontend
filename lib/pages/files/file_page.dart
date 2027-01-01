@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,6 +22,7 @@ import 'package:pfm/services/recent_files_storage.dart';
 import 'package:pfm/utils/utils.dart';
 import 'package:pfm/widgets/folder_settings_dialog.dart';
 import 'package:pfm/design/design_tokens.dart';
+import 'package:pfm/design/file_type_style.dart';
 import 'package:pfm/design/components/components.dart';
 
 /// 文件列表页面 - Clean Minimal 设计
@@ -228,10 +230,9 @@ class _FileViewState extends State<_FileView> {
               size: 20,
               color: colorScheme.onSurfaceVariant,
             ),
-            onPressed:
-                state.status == FileStateStatus.loading
-                    ? null
-                    : () => _saveScrollAndRefresh(),
+            onPressed: state.status == FileStateStatus.loading
+                ? null
+                : () => _saveScrollAndRefresh(),
             tooltip: '刷新',
             visualDensity: VisualDensity.compact,
           ),
@@ -342,17 +343,13 @@ class _FileViewState extends State<_FileView> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
+            SizedBox(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(
-                color: PfmColors.errorSurface,
-                borderRadius: BorderRadius.circular(PfmRadius.xl),
-              ),
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline,
                 size: 32,
-                color: PfmColors.error,
+                color: colorScheme.error,
               ),
             ),
             const SizedBox(height: PfmSpacing.lg),
@@ -379,15 +376,9 @@ class _FileViewState extends State<_FileView> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
+            SizedBox(
               width: 80,
               height: 80,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-                borderRadius: BorderRadius.circular(PfmRadius.xl),
-              ),
               child: Icon(
                 Icons.folder_open,
                 size: 40,
@@ -509,9 +500,11 @@ class _FileViewState extends State<_FileView> {
       },
       child: ListView.builder(
         controller: _scrollController,
-        padding: EdgeInsets.symmetric(
-          horizontal: isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
-          vertical: PfmSpacing.md,
+        padding: EdgeInsets.fromLTRB(
+          isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+          PfmSpacing.md,
+          isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+          PfmSpacing.fabClearance,
         ),
         itemCount: state.files.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
@@ -524,16 +517,15 @@ class _FileViewState extends State<_FileView> {
 
           final file = state.files[index];
           final isSelected = state.selectedFiles.contains(file);
-          final iconData = _getFileIconData(file.type);
-          final iconColors = _getFileIconColors(file.type);
+          final fileStyle = PfmFileTypeStyles.of(context, file.type);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: PfmSpacing.xs),
             child: PfmFileListTile(
               name: file.name,
-              icon: iconData,
-              iconColor: iconColors.$1,
-              iconBackground: iconColors.$2,
+              icon: fileStyle.icon,
+              iconColor: fileStyle.foreground,
+              iconBackground: fileStyle.background,
               subtitle: _formatFileInfo(file),
               isSelected: isSelected,
               isSelectMode: state.isSelectMode,
@@ -576,8 +568,11 @@ class _FileViewState extends State<_FileView> {
           }
 
           return GridView.builder(
-            padding: EdgeInsets.all(
+            padding: EdgeInsets.fromLTRB(
               isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+              isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+              isMobile ? PfmSpacing.sm : PfmSpacing.xxxxl,
+              PfmSpacing.fabClearance,
             ),
             controller: _scrollController,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -594,14 +589,13 @@ class _FileViewState extends State<_FileView> {
 
               final file = state.files[index];
               final isSelected = state.selectedFiles.contains(file);
-              final iconData = _getFileIconData(file.type);
-              final iconColors = _getFileIconColors(file.type);
+              final fileStyle = PfmFileTypeStyles.of(context, file.type);
 
               return PfmFileGridTile(
                 name: file.name,
-                icon: iconData,
-                iconColor: iconColors.$1,
-                iconBackground: iconColors.$2,
+                icon: fileStyle.icon,
+                iconColor: fileStyle.foreground,
+                iconBackground: fileStyle.background,
                 isSelected: isSelected,
                 isSelectMode: state.isSelectMode,
                 onTap: () => _handleFileTap(context, file, state),
@@ -639,8 +633,8 @@ class _FileViewState extends State<_FileView> {
 
     return FloatingActionButton(
       onPressed: () => _showFabMenu(context),
-      backgroundColor: PfmColors.primary,
-      foregroundColor: Colors.white,
+      backgroundColor: colorScheme.primary,
+      foregroundColor: colorScheme.onPrimary,
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PfmRadius.lg),
@@ -652,46 +646,6 @@ class _FileViewState extends State<_FileView> {
   // ============================================================
   // 辅助方法
   // ============================================================
-
-  /// 获取文件类型图标
-  static IconData _getFileIconData(pbenum.FileType type) {
-    switch (type) {
-      case pbenum.FileType.FOLDER:
-        return Icons.folder;
-      case pbenum.FileType.IMAGE:
-        return Icons.image;
-      case pbenum.FileType.VIDEO:
-        return Icons.video_file;
-      case pbenum.FileType.AUDIO:
-        return Icons.audio_file;
-      case pbenum.FileType.DOCUMENT:
-        return Icons.description;
-      case pbenum.FileType.ARCHIVE:
-        return Icons.archive;
-      default:
-        return Icons.insert_drive_file;
-    }
-  }
-
-  /// 获取文件类型颜色（图标色, 背景色）
-  static (Color, Color) _getFileIconColors(pbenum.FileType type) {
-    switch (type) {
-      case pbenum.FileType.FOLDER:
-        return (PfmColors.folder, PfmColors.folderSurface);
-      case pbenum.FileType.IMAGE:
-        return (PfmColors.image, PfmColors.imageSurface);
-      case pbenum.FileType.VIDEO:
-        return (PfmColors.video, PfmColors.videoSurface);
-      case pbenum.FileType.AUDIO:
-        return (PfmColors.image, PfmColors.imageSurface);
-      case pbenum.FileType.DOCUMENT:
-        return (PfmColors.document, PfmColors.documentSurface);
-      case pbenum.FileType.ARCHIVE:
-        return (PfmColors.archive, PfmColors.archiveSurface);
-      default:
-        return (PfmColors.lightTextSecondary, PfmColors.lightSurfaceHover);
-    }
-  }
 
   /// 格式化文件信息
   /// 文件夹不展示大小（遍历子树统计不划算，与主流网盘一致），显示 "-"
@@ -849,11 +803,9 @@ class _FileViewState extends State<_FileView> {
           children: [
             Text(
               '${al.file_offlineDownloadTo}: ${state.currentDirName.isEmpty ? al.file_offlineDownloadRoot : state.currentDirName}',
-              style: Theme.of(
-                dialogContext,
-              ).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                  ),
+              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -870,8 +822,8 @@ class _FileViewState extends State<_FileView> {
             Text(
               al.file_offlineDownloadHint,
               style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -906,7 +858,9 @@ class _FileViewState extends State<_FileView> {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     if (result.success) {
-      messenger.showSnackBar(SnackBar(content: Text(al.file_offlineDownloadOk)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(al.file_offlineDownloadOk)),
+      );
       // 刷新列表（文件异步落库，稍后出现在当前目录）
       context.read<FileBloc>().add(FileRefreshEvent());
     } else {
@@ -1032,7 +986,7 @@ class _FileViewState extends State<_FileView> {
             _MenuTile(
               icon: Icons.delete_outline,
               title: al.file_delete,
-              color: PfmColors.error,
+              color: colorScheme.error,
               onTap: () {
                 Navigator.pop(ctx);
                 _showDeleteConfirm(context, [file.id]);
@@ -1057,9 +1011,8 @@ class _FileViewState extends State<_FileView> {
         final url = result.data!.shareUrl;
         await Clipboard.setData(ClipboardData(text: url));
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(al.file_linkCopied)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(al.file_linkCopied)));
         }
       } else {
         if (context.mounted) {
@@ -1489,7 +1442,7 @@ class _FileViewState extends State<_FileView> {
             _MenuTile(
               icon: Icons.delete_outline,
               title: al.file_deleteSelected(state.selectedFiles.length),
-              color: PfmColors.error,
+              color: colorScheme.error,
               onTap: () {
                 Navigator.pop(ctx);
                 final ids = state.selectedFiles.map((f) => f.id).toList();
@@ -1529,9 +1482,8 @@ class _FileViewState extends State<_FileView> {
     }
     if (!context.mounted) return;
     if (providers.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.file_noProviderAvailable)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.file_noProviderAvailable)));
       return;
     }
 
@@ -1547,9 +1499,7 @@ class _FileViewState extends State<_FileView> {
         selectedIds
           ..clear()
           ..addAll(
-            providers
-                .map((p) => p.id.toInt())
-                .where(parentBinding.contains),
+            providers.map((p) => p.id.toInt()).where(parentBinding.contains),
           );
       }
     }
@@ -1651,7 +1601,9 @@ class _FileViewState extends State<_FileView> {
                       }
                       int? maxHistories;
                       if (maxHistoriesController.text.isNotEmpty) {
-                        maxHistories = int.tryParse(maxHistoriesController.text);
+                        maxHistories = int.tryParse(
+                          maxHistoriesController.text,
+                        );
                         if (maxHistories == null || maxHistories < 0) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text(al.file_maxHistoryInvalid)),
@@ -2043,8 +1995,7 @@ class _FileSearchDelegate extends SearchDelegate<File?> {
             final file = state.files[index];
             final fileName = file.hasName() ? file.name : al.file_unknownFile;
             final fileSize = file.hasSize() ? file.size.toInt() : 0;
-            final iconData = _FileViewState._getFileIconData(file.type);
-            final iconColors = _FileViewState._getFileIconColors(file.type);
+            final fileStyle = PfmFileTypeStyles.of(context, file.type);
 
             return Padding(
               padding: const EdgeInsets.symmetric(
@@ -2053,9 +2004,9 @@ class _FileSearchDelegate extends SearchDelegate<File?> {
               ),
               child: PfmFileListTile(
                 name: fileName,
-                icon: iconData,
-                iconColor: iconColors.$1,
-                iconBackground: iconColors.$2,
+                icon: fileStyle.icon,
+                iconColor: fileStyle.foreground,
+                iconBackground: fileStyle.background,
                 subtitle: _formatFileSize(fileSize),
                 onTap: () => _openSearchResult(context, file),
               ),

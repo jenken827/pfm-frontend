@@ -143,15 +143,16 @@ class _UploadRecordListState extends State<UploadRecordList> {
   }
 
   Color _getStatusColor(UploadStatus status) {
+    final palette = PfmColors.of(context);
     switch (status) {
       case UploadStatus.PENDING:
         return Theme.of(context).colorScheme.onSurfaceVariant;
       case UploadStatus.UPLOADING:
-        return Colors.blue;
+        return Theme.of(context).colorScheme.primary;
       case UploadStatus.COMPLETED:
-        return Colors.green;
+        return palette.success;
       case UploadStatus.FAILED:
-        return Colors.red;
+        return Theme.of(context).colorScheme.error;
       default:
         return Theme.of(context).colorScheme.onSurfaceVariant;
     }
@@ -171,17 +172,13 @@ class _UploadRecordListState extends State<UploadRecordList> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
+            SizedBox(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(
-                color: PfmColors.errorSurface,
-                borderRadius: BorderRadius.circular(PfmRadius.xl),
-              ),
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline,
                 size: 32,
-                color: PfmColors.error,
+                color: colorScheme.error,
               ),
             ),
             const SizedBox(height: PfmSpacing.lg),
@@ -203,22 +200,15 @@ class _UploadRecordListState extends State<UploadRecordList> {
     }
 
     if (_records.isEmpty) {
+      final colorScheme = Theme.of(context).colorScheme;
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
+            SizedBox(
               width: 80,
               height: 80,
-              decoration: BoxDecoration(
-                color: PfmColors.archiveSurface,
-                borderRadius: BorderRadius.circular(PfmRadius.xl),
-              ),
-              child: const Icon(
-                Icons.history,
-                size: 40,
-                color: PfmColors.archive,
-              ),
+              child: Icon(Icons.history, size: 40, color: colorScheme.primary),
             ),
             const SizedBox(height: PfmSpacing.xl),
             Text(
@@ -242,9 +232,8 @@ class _UploadRecordListState extends State<UploadRecordList> {
             horizontal: PfmSpacing.lg,
             vertical: PfmSpacing.md,
           ),
-          color: Theme.of(
-            context,
-          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.3),
           child: Row(
             children: [
               Icon(
@@ -320,13 +309,13 @@ class _UploadRecordListState extends State<UploadRecordList> {
                 vertical: PfmSpacing.xs,
               ),
               decoration: BoxDecoration(
-                color: PfmColors.error.withValues(alpha: 0.1),
+                color: colorScheme.errorContainer,
                 borderRadius: BorderRadius.circular(PfmRadius.full),
               ),
               child: Text(
                 al.uploadRecord_failedCount(_failedCount),
                 style: PfmTypography.labelSmall.copyWith(
-                  color: PfmColors.error,
+                  color: colorScheme.error,
                 ),
               ),
             ),
@@ -385,16 +374,12 @@ class _UploadRecordListState extends State<UploadRecordList> {
   Widget _buildRecordTile(AppLocalizations al, UploadRecordInfo record) {
     final colorScheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Container(
+      leading: SizedBox(
         width: 40,
         height: 40,
-        decoration: BoxDecoration(
-          color: PfmColors.primarySurface,
-          borderRadius: BorderRadius.circular(PfmRadius.sm),
-        ),
-        child: const Icon(
+        child: Icon(
           Icons.insert_drive_file,
-          color: PfmColors.primary,
+          color: colorScheme.primary,
           size: 20,
         ),
       ),
@@ -494,9 +479,8 @@ class _UploadRecordListState extends State<UploadRecordList> {
       final result = await repository.retryUploadRecord(record.id.toInt());
 
       if (result.success && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(al.uploadRecord_restarted)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.uploadRecord_restarted)));
         // 刷新列表
         refresh();
       } else if (mounted) {
@@ -533,9 +517,8 @@ class _UploadRecordListState extends State<UploadRecordList> {
       final result = await repository.deleteUploadRecord(record.id.toInt());
 
       if (result.success && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(al.uploadRecord_deleted)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.uploadRecord_deleted)));
         // 刷新列表
         refresh();
       } else if (mounted) {

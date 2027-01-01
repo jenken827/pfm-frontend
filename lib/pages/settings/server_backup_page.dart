@@ -47,9 +47,8 @@ class _ServerBackupPageView extends StatelessWidget {
                   Icon(
                     Icons.backup_outlined,
                     size: 48,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -63,7 +62,7 @@ class _ServerBackupPageView extends StatelessWidget {
             );
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
+            padding: const EdgeInsets.only(bottom: PfmSpacing.fabClearance),
             itemCount: state.tasks.length,
             itemBuilder: (context, index) =>
                 _ServerBackupTaskTile(task: state.tasks[index]),
@@ -113,9 +112,8 @@ class _ServerBackupTaskTile extends StatelessWidget {
                   size: 20,
                   color: task.hasEnabled() && task.enabled
                       ? Theme.of(context).colorScheme.primary
-                      : Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      : Theme.of(context).colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.5),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -214,17 +212,17 @@ class _ServerBackupTaskTile extends StatelessWidget {
   }
 
   Color _getStatusColor(BuildContext context, BackupRunStatus status) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     switch (status) {
       case BackupRunStatus.BACKUP_RUN_STATUS_RUNNING:
-        return PfmColors.primary;
+        return colorScheme.primary;
       case BackupRunStatus.BACKUP_RUN_STATUS_SUCCESS:
-        return PfmColors.success;
+        return palette.success;
       case BackupRunStatus.BACKUP_RUN_STATUS_FAILED:
-        return PfmColors.error;
+        return colorScheme.error;
       default:
-        return Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        return colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
     }
   }
 
@@ -336,28 +334,28 @@ class _StrategyTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     String label;
     Color color;
     switch (strategy) {
       case BackupStrategy.BACKUP_STRATEGY_SCHEDULED:
         label = al.serverBackup_scheduledBackup;
-        color = PfmColors.primary;
+        color = colorScheme.primary;
         break;
       case BackupStrategy.BACKUP_STRATEGY_WATCH:
         label = al.serverBackup_watchBackup;
-        color = PfmColors.warning;
+        color = palette.warning;
         break;
       case BackupStrategy.BACKUP_STRATEGY_MANUAL:
         label = al.serverBackup_manualBackup;
-        color = Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        color = Theme.of(context).colorScheme.onSurfaceVariant
+            .withValues(alpha: 0.5);
         break;
       default:
         label = al.common_unknown;
-        color = Theme.of(
-          context,
-        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5);
+        color = Theme.of(context).colorScheme.onSurfaceVariant
+            .withValues(alpha: 0.5);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),

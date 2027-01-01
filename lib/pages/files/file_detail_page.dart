@@ -15,6 +15,8 @@ import 'package:pfm/services/logger.dart';
 import 'package:pfm/utils/download_dir.dart';
 import 'package:pfm/utils/file_utils.dart';
 import 'package:pfm/l10n/app_localizations.dart';
+import 'package:pfm/design/design_tokens.dart';
+import 'package:pfm/design/file_type_style.dart';
 
 /// 文件详情页面（从API获取完整数据）
 class FileDetailPage extends StatefulWidget {
@@ -150,6 +152,7 @@ class _FileDetailPageState extends State<FileDetailPage> {
 
   Widget _buildFileHeader(BuildContext context, File file) {
     final al = AppLocalizations.of(context);
+    final fileStyle = PfmFileTypeStyles.of(context, file.type);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -158,11 +161,7 @@ class _FileDetailPageState extends State<FileDetailPage> {
       ),
       child: Row(
         children: [
-          Icon(
-            _getFileIcon(file.type),
-            color: _getFileColor(file.type),
-            size: 48,
-          ),
+          Icon(fileStyle.icon, color: fileStyle.foreground, size: 48),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -278,6 +277,7 @@ class _FileDetailPageState extends State<FileDetailPage> {
 
   Widget _buildLocationRow(BuildContext context, ProviderLocationInfo loc) {
     final al = AppLocalizations.of(context);
+    final palette = PfmColors.of(context);
     final providerName = loc.providerName;
     final encrypted = loc.encrypted;
     final isChunked = loc.isChunked;
@@ -312,7 +312,7 @@ class _FileDetailPageState extends State<FileDetailPage> {
                 statusText,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: loc.status == LocationStatus.PCOMPLETED
-                      ? Colors.green
+                      ? palette.success
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -345,9 +345,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
                     final snackMsg = isTelegram && cacheStatusText != null
                         ? '已添加到下载队列（Telegram 大文件请耐心等待缓存）'
                         : '已开始下载: $fileName';
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(snackMsg)));
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(snackMsg)));
                   },
                   tooltip: al.detail_download,
                 ),
@@ -444,8 +443,9 @@ class _FileDetailPageState extends State<FileDetailPage> {
       bgColor = colorScheme.tertiaryContainer;
       fgColor = colorScheme.onTertiaryContainer;
     } else if (isGreen) {
-      bgColor = Colors.green.withValues(alpha: 0.2);
-      fgColor = Colors.green;
+      final palette = PfmColors.of(context);
+      bgColor = palette.successSurface;
+      fgColor = palette.success;
     } else {
       bgColor = colorScheme.surfaceContainerHighest;
       fgColor = colorScheme.onSurfaceVariant;
@@ -770,9 +770,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
           Expanded(
             child: SelectableText(
               value.isEmpty ? '-' : value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontFamily: isMonospace ? 'monospace' : null,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontFamily: isMonospace ? 'monospace' : null),
             ),
           ),
         ],
@@ -819,45 +818,6 @@ class _FileDetailPageState extends State<FileDetailPage> {
     }
   }
 
-  /// 下载文件历史版本
-  IconData _getFileIcon(FileType type) {
-    switch (type) {
-      case FileType.FOLDER:
-        return Icons.folder;
-      case FileType.IMAGE:
-        return Icons.image;
-      case FileType.VIDEO:
-        return Icons.video_file;
-      case FileType.AUDIO:
-        return Icons.audio_file;
-      case FileType.DOCUMENT:
-        return Icons.description;
-      case FileType.ARCHIVE:
-        return Icons.archive;
-      default:
-        return Icons.insert_drive_file;
-    }
-  }
-
-  Color _getFileColor(FileType type) {
-    switch (type) {
-      case FileType.FOLDER:
-        return Colors.amber;
-      case FileType.IMAGE:
-        return Colors.green;
-      case FileType.VIDEO:
-        return Colors.red;
-      case FileType.AUDIO:
-        return Colors.purple;
-      case FileType.DOCUMENT:
-        return Colors.blue;
-      case FileType.ARCHIVE:
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
-  }
-
   String _getFileTypeText(FileType type, AppLocalizations al) {
     switch (type) {
       case FileType.FOLDER:
@@ -876,7 +836,6 @@ class _FileDetailPageState extends State<FileDetailPage> {
         return al.detail_file;
     }
   }
-
 
   String _getProviderStatusText(LocationStatus status, AppLocalizations al) {
     switch (status) {
@@ -976,9 +935,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
         ),
       );
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(al.detail_downloadQueued)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.detail_downloadQueued)));
     } catch (e) {
       getLogger().error('下载历史版本失败: $e');
       if (!mounted) return;
@@ -1077,10 +1035,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
                 Text(
                   al.detail_restoreHint,
                   style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(dialogContext)
-                            .colorScheme
-                            .onSurfaceVariant,
-                      ),
+                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -1104,15 +1060,16 @@ class _FileDetailPageState extends State<FileDetailPage> {
       return;
     }
 
-    final newName =
-        restoreMode == 'newname' ? nameController.text.trim() : null;
+    final newName = restoreMode == 'newname'
+        ? nameController.text.trim()
+        : null;
     nameController.dispose();
 
     if (restoreMode == 'newname' && (newName == null || newName.isEmpty)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.detail_restoreNamePlaceholder)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(al.detail_restoreNamePlaceholder)));
       return;
     }
 
@@ -1136,9 +1093,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
       if (!mounted) return;
 
       if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.detail_restoreSuccess)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.detail_restoreSuccess)));
         // 刷新文件详情（历史列表与文件信息都会变化）
         await _loadDetail();
       } else {
@@ -1150,9 +1106,9 @@ class _FileDetailPageState extends State<FileDetailPage> {
       getLogger().error('恢复历史版本失败: $e');
       setState(() => _isLoading = false);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${al.detail_restoreFailed}: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${al.detail_restoreFailed}: $e')));
     }
   }
 
@@ -1170,9 +1126,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
       if (!mounted) return;
 
       if (result.success) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(al.detail_deleteSuccess)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.detail_deleteSuccess)));
         // 刷新文件详情
         await _loadDetail();
       } else {
@@ -1199,9 +1154,8 @@ class _FileDetailPageState extends State<FileDetailPage> {
     final fileHash = _detailData?.file.hash;
     if (fileHash == null || fileHash.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(al.detail_hashNotExists)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.detail_hashNotExists)));
       return;
     }
 
@@ -1341,7 +1295,9 @@ class _SyncProviderSelectionDialogState
             return CheckboxListTile(
               title: Text(provider.name),
               subtitle: Text(_getTypeName(provider.driverId)),
-              secondary: Icon(_driverIconByName(_getIconName(provider.driverId))),
+              secondary: Icon(
+                _driverIconByName(_getIconName(provider.driverId)),
+              ),
               value: _selectedProviderIds.contains(provider.id),
               onChanged: (value) {
                 setState(() {

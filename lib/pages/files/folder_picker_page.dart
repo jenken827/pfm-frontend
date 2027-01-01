@@ -133,9 +133,8 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
     final name = _breadcrumbs.isEmpty
         ? al.folderPicker_root
         : _breadcrumbs.last.name;
-    Navigator.of(
-      context,
-    ).pop(FolderPickResult(id: _currentFolderId, name: name));
+    Navigator.of(context)
+        .pop(FolderPickResult(id: _currentFolderId, name: name));
   }
 
   @override
@@ -237,6 +236,7 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
   /// 构建文件夹列表
   Widget _buildFolderList() {
     final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
 
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -278,14 +278,18 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
         return ListTile(
           leading: Icon(
             Icons.folder,
-            color: isExcluded ? Colors.grey : Colors.amber,
+            color: isExcluded
+                ? colorScheme.onSurfaceVariant
+                : colorScheme.primary,
           ),
           title: Text(
             folder.name,
-            style: TextStyle(color: isExcluded ? Colors.grey : null),
+            style: TextStyle(
+              color: isExcluded ? colorScheme.onSurfaceVariant : null,
+            ),
           ),
           trailing: isExcluded
-              ? const Icon(Icons.block, color: Colors.grey)
+              ? Icon(Icons.block, color: colorScheme.onSurfaceVariant)
               : const Icon(Icons.arrow_forward),
           enabled: !isExcluded,
           onTap: isExcluded ? null : () => _enterFolder(folder.id, folder.name),
@@ -309,7 +313,7 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
         color: Theme.of(context).colorScheme.surface,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, -2),
           ),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pfm/blocs/blocs.dart';
 import 'package:pfm/design/design_tokens.dart';
 import 'package:pfm/services/local_storage.dart';
+
 import 'home_route.dart' as home;
 import 'files_route.dart' as files;
 import 'transfer_route.dart' as transfer;
@@ -339,7 +340,7 @@ class MainScaffold extends StatelessWidget {
                     child: Text(
                       badge > 99 ? '99+' : '$badge',
                       style: PfmTypography.labelSmall.copyWith(
-                        color: Colors.white,
+                        color: colorScheme.onPrimary,
                         fontSize: 10,
                       ),
                     ),
@@ -395,8 +396,8 @@ class MainScaffold extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+              gradient: LinearGradient(
+                colors: [colorScheme.primary, colorScheme.secondary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -406,8 +407,8 @@ class MainScaffold extends StatelessWidget {
               child: initial.isNotEmpty
                   ? Text(
                       initial,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: colorScheme.onPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -415,7 +416,7 @@ class MainScaffold extends StatelessWidget {
                   : Icon(
                       Icons.person_outline,
                       size: 18,
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: colorScheme.onPrimary.withValues(alpha: 0.9),
                     ),
             ),
           ),
@@ -466,14 +467,14 @@ class MainScaffold extends StatelessWidget {
               vertical: 1,
             ),
             decoration: BoxDecoration(
-              color: PfmColors.error,
+              color: colorScheme.error,
               borderRadius: BorderRadius.circular(PfmRadius.full),
             ),
             constraints: const BoxConstraints(minWidth: 16),
             child: Text(
               count > 99 ? '99+' : '$count',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: colorScheme.onError,
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),

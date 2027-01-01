@@ -55,17 +55,13 @@ class UploadTaskList extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
+          SizedBox(
             width: 80,
             height: 80,
-            decoration: BoxDecoration(
-              color: PfmColors.primarySurface,
-              borderRadius: BorderRadius.circular(PfmRadius.xl),
-            ),
-            child: const Icon(
+            child: Icon(
               Icons.cloud_upload_outlined,
               size: 40,
-              color: PfmColors.primary,
+              color: colorScheme.primary,
             ),
           ),
           const SizedBox(height: PfmSpacing.xl),
@@ -90,6 +86,7 @@ class UploadTaskList extends StatelessWidget {
   Widget _buildActionBar(BuildContext context, TransferState state) {
     final al = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final palette = PfmColors.of(context);
     // 真正在上传中的数量（不含 PENDING）
     final activeCount = state.dbUploadingCount;
     final pendingCount = state.dbPendingCount;
@@ -124,13 +121,13 @@ class UploadTaskList extends StatelessWidget {
             _buildStatusChip(
               context,
               al.uploadTask_failed(failedCount),
-              Colors.red,
+              colorScheme.error,
             ),
           if (completedCount > 0)
             _buildStatusChip(
               context,
               al.uploadTask_completed(completedCount),
-              Colors.green,
+              palette.success,
             ),
           const Spacer(),
           // 操作菜单
@@ -241,16 +238,12 @@ class _UploadTaskItem extends StatelessWidget {
             Row(
               children: [
                 // 文件图标
-                Container(
+                SizedBox(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
-                    color: PfmColors.primarySurface,
-                    borderRadius: BorderRadius.circular(PfmRadius.sm),
-                  ),
                   child: Icon(
                     _getFileIcon(),
-                    color: PfmColors.primary,
+                    color: colorScheme.primary,
                     size: 20,
                   ),
                 ),
@@ -269,9 +262,8 @@ class _UploadTaskItem extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         formatCapacityString(task.fileSize),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -299,9 +291,8 @@ class _UploadTaskItem extends StatelessWidget {
                 children: [
                   Text(
                     al.uploadTask_computingHash,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                   const Spacer(),
                   // Text(
@@ -320,17 +311,15 @@ class _UploadTaskItem extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       task.formatSpeed,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                   const Spacer(),
                   Text(
                     '${task.progress.toStringAsFixed(1)}%',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -344,16 +333,14 @@ class _UploadTaskItem extends StatelessWidget {
                         al.uploadTask_uploaded(
                           _formatBytes(task.uploadedBytes),
                         ),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                       const Spacer(),
                       Text(
                         al.uploadTask_total(_formatBytes(task.fileSize)),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -365,9 +352,8 @@ class _UploadTaskItem extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   task.errorMessage!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.error),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -429,6 +415,7 @@ class _UploadTaskItem extends StatelessWidget {
 
   Widget _buildStatusChip(BuildContext context) {
     final al = AppLocalizations.of(context);
+    final palette = PfmColors.of(context);
     String label;
     Color color;
 
@@ -443,11 +430,11 @@ class _UploadTaskItem extends StatelessWidget {
         break;
       case UploadStatus.COMPLETED:
         label = al.uploadTask_statusCompleted;
-        color = Colors.green;
+        color = palette.success;
         break;
       case UploadStatus.PAUSED:
         label = al.uploadTask_statusPaused;
-        color = Colors.orange;
+        color = palette.warning;
         break;
       case UploadStatus.CANCELED:
         label = al.uploadTask_statusCanceled;
@@ -735,7 +722,9 @@ class _UploadTaskItem extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => _openLocalDirectory(ctx),
                   icon: const Icon(Icons.folder_open),
-                  label: Text(AppLocalizations.of(ctx).uploadRecord_openLocalDir),
+                  label: Text(
+                    AppLocalizations.of(ctx).uploadRecord_openLocalDir,
+                  ),
                 ),
               ),
             ],
@@ -799,7 +788,9 @@ class _UploadTaskItem extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).uploadRecord_openFailed('$e')),
+            content: Text(
+              AppLocalizations.of(context).uploadRecord_openFailed('$e'),
+            ),
           ),
         );
       }

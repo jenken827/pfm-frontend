@@ -117,42 +117,42 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _error!,
-                        style: TextStyle(color: colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: _load,
-                        icon: const Icon(Icons.refresh),
-                        label: Text(al.offlineDl_retry),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    _error!,
+                    style: TextStyle(color: colorScheme.onSurfaceVariant),
                   ),
-                )
-              : _records.isEmpty
-                  ? Center(
-                      child: Text(
-                        al.offlineDl_empty,
-                        style: TextStyle(color: colorScheme.onSurfaceVariant),
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        itemCount: _records.length,
-                        separatorBuilder: (_, _) =>
-                            Divider(height: 1, color: colorScheme.outlineVariant),
-                        itemBuilder: (context, index) {
-                          final r = _records[index];
-                          return _buildRow(context, r);
-                        },
-                      ),
-                    ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(al.offlineDl_retry),
+                  ),
+                ],
+              ),
+            )
+          : _records.isEmpty
+          ? Center(
+              child: Text(
+                al.offlineDl_empty,
+                style: TextStyle(color: colorScheme.onSurfaceVariant),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                itemCount: _records.length,
+                separatorBuilder: (_, _) =>
+                    Divider(height: 1, color: colorScheme.outlineVariant),
+                itemBuilder: (context, index) {
+                  final r = _records[index];
+                  return _buildRow(context, r);
+                },
+              ),
+            ),
     );
   }
 
@@ -185,10 +185,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
             ),
           Row(
             children: [
-              Text(
-                label,
-                style: TextStyle(fontSize: 12, color: color),
-              ),
+              Text(label, style: TextStyle(fontSize: 12, color: color)),
               if (r.fileSize.toInt() > 0) ...[
                 const SizedBox(width: 8),
                 Text(
@@ -217,10 +214,7 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
               r.errorMessage,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: colorScheme.error,
-              ),
+              style: TextStyle(fontSize: 12, color: colorScheme.error),
             ),
           ],
         ],
@@ -258,15 +252,20 @@ class _OfflineDownloadPageState extends State<OfflineDownloadPage> {
     ColorScheme colorScheme,
   ) {
     final al = AppLocalizations.of(context);
+    final palette = PfmColors.of(context);
     switch (state) {
       case DownloadRecordState.DOWNLOAD_PENDING:
-        return (Icons.hourglass_empty, PfmColors.warning, al.offlineDl_pending);
+        return (Icons.hourglass_empty, palette.warning, al.offlineDl_pending);
       case DownloadRecordState.DOWNLOADING:
-        return (Icons.downloading, PfmColors.primary, al.offlineDl_downloading);
+        return (
+          Icons.downloading,
+          colorScheme.primary,
+          al.offlineDl_downloading,
+        );
       case DownloadRecordState.DOWNLOAD_COMPLETED:
-        return (Icons.check_circle, PfmColors.success, al.offlineDl_completed);
+        return (Icons.check_circle, palette.success, al.offlineDl_completed);
       case DownloadRecordState.DOWNLOAD_FAILED:
-        return (Icons.error_outline, PfmColors.error, al.offlineDl_failed);
+        return (Icons.error_outline, colorScheme.error, al.offlineDl_failed);
       default:
         return (Icons.help_outline, colorScheme.onSurfaceVariant, '未知');
     }

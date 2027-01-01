@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pfm/api/fm_repository.dart';
 import 'package:pfm/design/design_tokens.dart';
+import 'package:pfm/design/file_type_style.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm_proto/native/enum.pbenum.dart';
 import 'package:pfm_proto/native/file.pb.dart';
@@ -100,15 +101,13 @@ class _ShareManagePageState extends State<ShareManagePage> {
     try {
       await Clipboard.setData(ClipboardData(text: url));
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.shareManage_linkCopied)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.shareManage_linkCopied)));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.shareManage_copyFailed)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(al.shareManage_copyFailed)));
       }
     }
   }
@@ -138,13 +137,15 @@ class _ShareManagePageState extends State<ShareManagePage> {
       final result = await _repo.cancelShareLink(item.shareCode);
       if (!mounted) return;
       if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.shareManage_cancelSuccess)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(al.shareManage_cancelSuccess)));
         await _refresh();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.message ?? al.shareManage_cancelFailed)),
+          SnackBar(
+            content: Text(result.message ?? al.shareManage_cancelFailed),
+          ),
         );
       }
     } catch (e) {
@@ -160,8 +161,7 @@ class _ShareManagePageState extends State<ShareManagePage> {
   String _currentValidityChoice(MyShareItem item) {
     if (item.neverExpire) return 'forever';
     if (item.hasExpireAt()) {
-      final remain =
-          item.expireAt.seconds.toInt() - _nowSeconds();
+      final remain = item.expireAt.seconds.toInt() - _nowSeconds();
       if (remain > 0 && remain <= 7 * 86400) return 'days7';
       if (remain > 0 && remain <= 30 * 86400) return 'days30';
       if (remain > 0) return 'custom';
@@ -175,14 +175,12 @@ class _ShareManagePageState extends State<ShareManagePage> {
     String selected = _currentValidityChoice(item);
     int initialDays = 7;
     if (item.hasExpireAt()) {
-      initialDays =
-          ((item.expireAt.seconds.toInt() - _nowSeconds()) / 86400).ceil();
+      initialDays = ((item.expireAt.seconds.toInt() - _nowSeconds()) / 86400)
+          .ceil();
       if (initialDays < 1) initialDays = 1;
     }
     final daysCtrl = TextEditingController(text: '$initialDays');
-    final maxCtrl = TextEditingController(
-      text: '${item.maxAccessCount}',
-    );
+    final maxCtrl = TextEditingController(text: '${item.maxAccessCount}');
     final remarkCtrl = TextEditingController(text: item.remark);
 
     final saved = await showDialog<bool>(
@@ -202,8 +200,7 @@ class _ShareManagePageState extends State<ShareManagePage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: PfmSpacing.lg),
-                Text(al.shareManage_validity,
-                    style: PfmTypography.labelMedium),
+                Text(al.shareManage_validity, style: PfmTypography.labelMedium),
                 const SizedBox(height: PfmSpacing.sm),
                 DropdownButtonFormField<String>(
                   initialValue: selected,
@@ -301,26 +298,26 @@ class _ShareManagePageState extends State<ShareManagePage> {
       );
       if (!mounted) return;
       if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(al.shareManage_updateSuccess)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(al.shareManage_updateSuccess)));
         // 有效期变更时 sign 已重签，直接复制新链接并提示
         if (result.data != null &&
             result.data!.hasShareUrl() &&
             result.data!.shareUrl.isNotEmpty) {
-          await Clipboard.setData(
-            ClipboardData(text: result.data!.shareUrl),
-          );
+          await Clipboard.setData(ClipboardData(text: result.data!.shareUrl));
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(al.shareManage_newLinkHint)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(al.shareManage_newLinkHint)));
           }
         }
         await _refresh();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.message ?? al.shareManage_updateFailed)),
+          SnackBar(
+            content: Text(result.message ?? al.shareManage_updateFailed),
+          ),
         );
       }
     } catch (e) {
@@ -334,8 +331,13 @@ class _ShareManagePageState extends State<ShareManagePage> {
 
   int _nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  List<String> _validityChoices(AppLocalizations al) =>
-      ['keep', 'days7', 'days30', 'custom', 'forever'];
+  List<String> _validityChoices(AppLocalizations al) => [
+    'keep',
+    'days7',
+    'days30',
+    'custom',
+    'forever',
+  ];
 
   String _validityLabel(AppLocalizations al, String choice) {
     switch (choice) {
@@ -372,44 +374,6 @@ class _ShareManagePageState extends State<ShareManagePage> {
     return 'unknown';
   }
 
-  IconData _fileIcon(FileType type) {
-    switch (type) {
-      case FileType.FOLDER:
-        return Icons.folder;
-      case FileType.IMAGE:
-        return Icons.image;
-      case FileType.VIDEO:
-        return Icons.video_file;
-      case FileType.AUDIO:
-        return Icons.audio_file;
-      case FileType.DOCUMENT:
-        return Icons.description;
-      case FileType.ARCHIVE:
-        return Icons.archive;
-      default:
-        return Icons.insert_drive_file;
-    }
-  }
-
-  (Color, Color) _fileIconColors(FileType type) {
-    switch (type) {
-      case FileType.FOLDER:
-        return (PfmColors.folder, PfmColors.folderSurface);
-      case FileType.IMAGE:
-        return (PfmColors.image, PfmColors.imageSurface);
-      case FileType.VIDEO:
-        return (PfmColors.video, PfmColors.videoSurface);
-      case FileType.AUDIO:
-        return (PfmColors.image, PfmColors.imageSurface);
-      case FileType.DOCUMENT:
-        return (PfmColors.document, PfmColors.documentSurface);
-      case FileType.ARCHIVE:
-        return (PfmColors.archive, PfmColors.archiveSurface);
-      default:
-        return (PfmColors.lightTextSecondary, PfmColors.lightSurfaceHover);
-    }
-  }
-
   String _fmtDate(int seconds) {
     if (seconds <= 0) return '';
     final d = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
@@ -427,42 +391,42 @@ class _ShareManagePageState extends State<ShareManagePage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null && _items.isEmpty
-              ? _buildError(al)
-              : RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: _items.isEmpty
-                      ? _buildEmpty(al)
-                      : ListView.separated(
-                          controller: _scrollController,
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(PfmSpacing.lg),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: PfmSpacing.sm),
-                          itemBuilder: (context, index) {
-                            if (index >= _items.length) {
-                              return const Padding(
-                                padding: EdgeInsets.all(PfmSpacing.lg),
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
+          ? _buildError(al)
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: _items.isEmpty
+                  ? _buildEmpty(al)
+                  : ListView.separated(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(PfmSpacing.lg),
+                      itemCount: _items.length + (_hasMore ? 1 : 0),
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: PfmSpacing.sm),
+                      itemBuilder: (context, index) {
+                        if (index >= _items.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(PfmSpacing.lg),
+                            child: Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
                                 ),
-                              );
-                            }
-                            return _buildItem(
-                              context,
-                              al,
-                              colorScheme,
-                              _items[index],
-                            );
-                          },
-                        ),
-                ),
+                              ),
+                            ),
+                          );
+                        }
+                        return _buildItem(
+                          context,
+                          al,
+                          colorScheme,
+                          _items[index],
+                        );
+                      },
+                    ),
+            ),
     );
   }
 
@@ -473,10 +437,7 @@ class _ShareManagePageState extends State<ShareManagePage> {
         children: [
           Text(_error ?? al.shareManage_loadFailed),
           const SizedBox(height: PfmSpacing.md),
-          FilledButton.tonal(
-            onPressed: _refresh,
-            child: Text(al.common_retry),
-          ),
+          FilledButton.tonal(onPressed: _refresh, child: Text(al.common_retry)),
         ],
       ),
     );
@@ -512,7 +473,7 @@ class _ShareManagePageState extends State<ShareManagePage> {
     ColorScheme colorScheme,
     MyShareItem item,
   ) {
-    final (fg, bg) = _fileIconColors(item.fileType);
+    final fileStyle = PfmFileTypeStyles.of(context, item.fileType);
     final usable = _shareUsable(item);
     final editable = _shareEditable(item);
 
@@ -527,10 +488,14 @@ class _ShareManagePageState extends State<ShareManagePage> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: bg,
+                color: fileStyle.background,
                 borderRadius: BorderRadius.circular(PfmRadius.sm),
               ),
-              child: Icon(_fileIcon(item.fileType), color: fg, size: 22),
+              child: Icon(
+                fileStyle.icon,
+                color: fileStyle.foreground,
+                size: 22,
+              ),
             ),
             const SizedBox(width: PfmSpacing.md),
             Expanded(
@@ -576,19 +541,31 @@ class _ShareManagePageState extends State<ShareManagePage> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if (usable) ...[
-                        _actionBtn(al, al.shareManage_copyLink, Icons.copy,
-                            () => _copyLink(item)),
+                        _actionBtn(
+                          al,
+                          al.shareManage_copyLink,
+                          Icons.copy,
+                          () => _copyLink(item),
+                        ),
                       ],
                       if (editable) ...[
                         const SizedBox(width: PfmSpacing.sm),
-                        _actionBtn(al, al.shareManage_edit,
-                            Icons.edit_outlined, () => _editShare(item)),
+                        _actionBtn(
+                          al,
+                          al.shareManage_edit,
+                          Icons.edit_outlined,
+                          () => _editShare(item),
+                        ),
                       ],
                       if (item.status == ShareStatus.ACTIVE) ...[
                         const SizedBox(width: PfmSpacing.sm),
-                        _actionBtn(al, al.shareManage_cancelShare,
-                            Icons.link_off, () => _cancelShare(item),
-                            danger: true),
+                        _actionBtn(
+                          al,
+                          al.shareManage_cancelShare,
+                          Icons.link_off,
+                          () => _cancelShare(item),
+                          danger: true,
+                        ),
                       ],
                     ],
                   ),
@@ -606,6 +583,7 @@ class _ShareManagePageState extends State<ShareManagePage> {
     ColorScheme colorScheme,
     MyShareItem item,
   ) {
+    final palette = PfmColors.of(context);
     final String label;
     final Color fg;
     final Color bg;
@@ -621,8 +599,8 @@ class _ShareManagePageState extends State<ShareManagePage> {
       switch (item.status) {
         case ShareStatus.ACTIVE:
           label = al.shareManage_active;
-          fg = PfmColors.success;
-          bg = PfmColors.successSurface;
+          fg = palette.success;
+          bg = palette.successSurface;
         case ShareStatus.CANCELLED:
           label = al.shareManage_cancelled;
           fg = colorScheme.onSurfaceVariant;
@@ -638,8 +616,10 @@ class _ShareManagePageState extends State<ShareManagePage> {
       }
     }
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: PfmSpacing.sm, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: PfmSpacing.sm,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(PfmRadius.full),

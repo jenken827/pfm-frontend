@@ -312,7 +312,10 @@ class _McpTokenPageState extends State<McpTokenPage> {
       children: [
         _buildEndpointCard(al),
         const SizedBox(height: PfmSpacing.lg),
-        if (_tokens.isEmpty) _buildEmpty(al) else ..._tokens.map(_buildTokenCard),
+        if (_tokens.isEmpty)
+          _buildEmpty(al)
+        else
+          ..._tokens.map(_buildTokenCard),
       ],
     );
   }
@@ -396,8 +399,11 @@ class _McpTokenPageState extends State<McpTokenPage> {
     final colorScheme = Theme.of(context).colorScheme;
     final scope = token.rootFolderPath.isNotEmpty
         ? token.rootFolderPath
-        : (token.rootFolderId.isEmpty ? al.mcpToken_scopeAll : token.rootFolderId);
-    final lastUsed = token.hasLastUsedAt() && token.lastUsedAt.seconds.toInt() > 0
+        : (token.rootFolderId.isEmpty
+              ? al.mcpToken_scopeAll
+              : token.rootFolderId);
+    final lastUsed =
+        token.hasLastUsedAt() && token.lastUsedAt.seconds.toInt() > 0
         ? '${al.mcpToken_lastUsed}: ${_formatTimestamp(token.lastUsedAt)}'
         : al.mcpToken_neverUsed;
     final expires = token.hasExpiresAt() && token.expiresAt.seconds.toInt() > 0
@@ -413,7 +419,9 @@ class _McpTokenPageState extends State<McpTokenPage> {
         ),
         leading: Icon(
           token.allowWrite ? Icons.sync_outlined : Icons.visibility_outlined,
-          color: token.expired ? colorScheme.onSurfaceVariant : PfmColors.primary,
+          color: token.expired
+              ? colorScheme.onSurfaceVariant
+              : colorScheme.primary,
         ),
         title: Text(
           token.name.isEmpty ? al.common_unknown : token.name,
@@ -438,7 +446,8 @@ class _McpTokenPageState extends State<McpTokenPage> {
                       : al.mcpToken_readOnly,
                   colorScheme.primary,
                 ),
-                if (token.expired) _chip(al.mcpToken_expired, colorScheme.error),
+                if (token.expired)
+                  _chip(al.mcpToken_expired, colorScheme.error),
                 _chip(lastUsed, colorScheme.onSurfaceVariant),
               ],
             ),
@@ -519,9 +528,8 @@ class _McpTokenFormDialogState extends State<_McpTokenFormDialog> {
     final al = AppLocalizations.of(context);
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.mcpToken_nameRequired)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.mcpToken_nameRequired)));
       return;
     }
     Navigator.of(context).pop(
@@ -620,10 +628,7 @@ class _McpTokenFormDialogState extends State<_McpTokenFormDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(al.common_cancel),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(al.mcpToken_add),
-        ),
+        FilledButton(onPressed: _submit, child: Text(al.mcpToken_add)),
       ],
     );
   }

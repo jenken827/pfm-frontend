@@ -120,16 +120,14 @@ class _AboutPageState extends State<AboutPage> {
                 children: [
                   _buildInfoTile(
                     icon: Icons.info_outline,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
+                    iconColor: colorScheme.primary,
                     title: al.about_version,
                     subtitle: _versionLabel(al),
                   ),
                   const Divider(height: 1, indent: 56),
                   _buildInfoTile(
                     icon: Icons.code,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
+                    iconColor: colorScheme.primary,
                     title: al.about_sourceGithub,
                     subtitle: _sourceCodeGitHubLabel,
                     onTap: () => _openSourceCode(_sourceCodeGitHubUrl),
@@ -137,8 +135,7 @@ class _AboutPageState extends State<AboutPage> {
                   const Divider(height: 1, indent: 56),
                   _buildInfoTile(
                     icon: Icons.code,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
+                    iconColor: colorScheme.primary,
                     title: al.about_sourceGitcode,
                     subtitle: _sourceCodeGitCodeLabel,
                     onTap: () => _openSourceCode(_sourceCodeGitCodeUrl),
@@ -146,8 +143,7 @@ class _AboutPageState extends State<AboutPage> {
                   const Divider(height: 1, indent: 56),
                   _buildInfoTile(
                     icon: Icons.description_outlined,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
+                    iconColor: colorScheme.primary,
                     title: al.privacy_userAgreement,
                     subtitle: al.privacy_viewDocument,
                     onTap: () => _openLegalDocument(
@@ -158,8 +154,7 @@ class _AboutPageState extends State<AboutPage> {
                   const Divider(height: 1, indent: 56),
                   _buildInfoTile(
                     icon: Icons.privacy_tip_outlined,
-                    iconBackground: PfmColors.primarySurface,
-                    iconColor: PfmColors.primary,
+                    iconColor: colorScheme.primary,
                     title: al.privacy_policy,
                     subtitle: al.privacy_viewDocument,
                     onTap: () => _openLegalDocument(
@@ -225,7 +220,7 @@ class _AboutPageState extends State<AboutPage> {
                 Icon(
                   Icons.auto_awesome_outlined,
                   size: 20,
-                  color: PfmColors.primary,
+                  color: colorScheme.primary,
                 ),
                 const SizedBox(width: PfmSpacing.sm),
                 Text(
@@ -255,7 +250,6 @@ class _AboutPageState extends State<AboutPage> {
     required String title,
     required String subtitle,
     Color? iconColor,
-    Color? iconBackground,
     VoidCallback? onTap,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -266,13 +260,9 @@ class _AboutPageState extends State<AboutPage> {
       ),
       child: Row(
         children: [
-          Container(
+          SizedBox(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(
-              color: iconBackground ?? colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(PfmRadius.sm),
-            ),
             child: Icon(
               icon,
               color: iconColor ?? colorScheme.onSurfaceVariant,

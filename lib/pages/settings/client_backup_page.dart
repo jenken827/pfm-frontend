@@ -45,9 +45,8 @@ class _ClientBackupPageView extends StatelessWidget {
                   Icon(
                     Icons.phone_android_outlined,
                     size: 48,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -108,9 +107,8 @@ class _ClientBackupTaskTile extends StatelessWidget {
                   size: 20,
                   color: config.enabled
                       ? Theme.of(context).colorScheme.primary
-                      : Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      : Theme.of(context).colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.5),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -124,7 +122,7 @@ class _ClientBackupTaskTile extends StatelessWidget {
                     label: config.lastBackupCount > 0
                         ? '${config.lastBackupCount} 文件'
                         : al.clientBackup_synced,
-                    color: PfmColors.success,
+                    color: PfmColors.of(context).success,
                   ),
               ],
             ),

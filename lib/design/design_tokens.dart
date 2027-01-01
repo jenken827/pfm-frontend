@@ -12,24 +12,7 @@ import 'package:flutter/material.dart';
 class PfmColors {
   PfmColors._();
 
-  // 主色调 - 蓝色系
-  static const Color primary = Color(0xFF2563EB);
-  static const Color primaryLight = Color(0xFF3B82F6);
-  static const Color primaryDark = Color(0xFF1D4ED8);
-  static const Color primarySurface = Color(0xFFEFF6FF);
-  static const Color primaryBorder = Color(0xFFBFDBFE);
-
-  // 语义色
-  static const Color success = Color(0xFF10B981);
-  static const Color successSurface = Color(0xFFD1FAE5);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color warningSurface = Color(0xFFFEF3C7);
-  static const Color error = Color(0xFFEF4444);
-  static const Color errorSurface = Color(0xFFFEE2E2);
-  static const Color info = Color(0xFF3B82F6);
-  static const Color infoSurface = Color(0xFFDBEAFE);
-
-  // 中性色 - 浅色模式
+  // 中性色 - 浅色模式（由 AppTheme 用于 surface / 文字 / 边框）
   static const Color lightBackground = Color(0xFFFAFAFA);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightSurfaceHover = Color(0xFFF5F5F5);
@@ -47,17 +30,52 @@ class PfmColors {
   static const Color darkTextSecondary = Color(0xFFA0A0A0);
   static const Color darkTextMuted = Color(0xFF666666);
 
-  // 文件类型色
-  static const Color folder = Color(0xFF2563EB);
-  static const Color folderSurface = Color(0xFFDBEAFE);
-  static const Color image = Color(0xFFDB2777);
-  static const Color imageSurface = Color(0xFFFCE7F3);
-  static const Color document = Color(0xFF059669);
-  static const Color documentSurface = Color(0xFFD1FAE5);
-  static const Color video = Color(0xFF7C3AED);
-  static const Color videoSurface = Color(0xFFEDE9FE);
-  static const Color archive = Color(0xFFD97706);
-  static const Color archiveSurface = Color(0xFFFEF3C7);
+  /// 按当前上下文的主题亮度取扩展语义色。
+  static PfmPalette of(BuildContext context) => PfmPalette.of(context);
+}
+
+/// 跟随当前主题亮度的语义色 / 文件类型色。
+///
+/// 品牌主色由 `ColorScheme` 提供（随主题色方案变化）；这里只收口
+/// ColorScheme 没有的角色（成功 / 警告 / 信息 / 各文件类型）。所有页面
+/// 必须通过 `PfmColors.of(context)` 取色，不能在页面里写死浅色或深色。
+@immutable
+class PfmPalette {
+  const PfmPalette(this.brightness);
+
+  final Brightness brightness;
+
+  bool get isDark => brightness == Brightness.dark;
+
+  // 状态色
+  Color get success =>
+      isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
+  Color get successSurface =>
+      isDark ? const Color(0xFF064E3B) : const Color(0xFFD1FAE5);
+  Color get warning =>
+      isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+  Color get warningSurface =>
+      isDark ? const Color(0xFF78350F) : const Color(0xFFFEF3C7);
+  Color get info => isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+  Color get infoSurface =>
+      isDark ? const Color(0xFF1E3A8A) : const Color(0xFFDBEAFE);
+
+  // 文件类型图标色（只保留克制的前景色，图标本身不再铺彩色底块）
+  Color get image => isDark ? const Color(0xFFD0A0B4) : const Color(0xFFB05A78);
+  Color get video => isDark ? const Color(0xFFB6A5DE) : const Color(0xFF7A63B3);
+  Color get audio => isDark ? const Color(0xFF8BC0C9) : const Color(0xFF3D8290);
+  Color get document =>
+      isDark ? const Color(0xFF8CC1A8) : const Color(0xFF4B8169);
+  Color get archive =>
+      isDark ? const Color(0xFFD0B487) : const Color(0xFF947445);
+  Color get font => isDark ? const Color(0xFFA6A3D8) : const Color(0xFF645FAD);
+  Color get application =>
+      isDark ? const Color(0xFFA3B0C2) : const Color(0xFF68778D);
+
+  /// 按当前上下文的主题亮度取语义色。
+  static PfmPalette of(BuildContext context) {
+    return PfmPalette(Theme.of(context).brightness);
+  }
 }
 
 // ============================================

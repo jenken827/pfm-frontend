@@ -252,6 +252,10 @@ restore_ohos_app_json() {
 generate_icons() {
     echo "🎨 生成应用图标..."
     puro flutter pub run flutter_launcher_icons
+    if [[ -d ohos ]]; then
+        echo "📱 生成鸿蒙分层图标..."
+        python3 tools/generate_ohos_icons.py
+    fi
     echo "✅ 应用图标生成完成"
 }
 

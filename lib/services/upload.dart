@@ -79,6 +79,14 @@ Future<void> uploadFile({
       task.fileHash = fileHash;
     }
 
+    // 账号切换后旧任务会被当前作用域隐藏，不能继续用新账号的 Token 上传。
+    if (await storage.getUploadTaskAsync(task.id) == null) {
+      l.info(
+        '[Upload] Task left current account scope, abort: ${task.filename}',
+      );
+      return;
+    }
+
     // 更新状态为上传中
     await storage.updateUploadTask(task.id, status: UploadStatus.UPLOADING);
 
@@ -89,6 +97,13 @@ Future<void> uploadFile({
       l.info(
         '[Upload] Small file mode: ${task.filename} (${_formatSize(fileSize)})',
       );
+
+      if (await storage.getUploadTaskAsync(task.id) == null) {
+        l.info(
+          '[Upload] Task left current account scope, abort: ${task.filename}',
+        );
+        return;
+      }
 
       // 先请求秒传检查
       final initResult = await _retryOnTimeout(
@@ -138,6 +153,14 @@ Future<void> uploadFile({
       // 不秒传，上传文件内容
       final file = io.File(task.filepath);
       final content = await file.readAsBytes();
+
+      // 读文件期间可能已切换账号/删除任务，发请求前再确认一次。
+      if (await storage.getUploadTaskAsync(task.id) == null) {
+        l.info(
+          '[Upload] Task left current account scope, abort: ${task.filename}',
+        );
+        return;
+      }
 
       final uploadStart = DateTime.now();
       // 节流：避免 onSendProgress 高频写 DB 导致锁竞争
@@ -206,6 +229,13 @@ Future<void> uploadFile({
     if (task.uploadId == null || task.uploadId!.isEmpty) {
       l.info('[Upload] Initializing chunked upload for ${task.filename}...');
       final initStart = DateTime.now();
+
+      if (await storage.getUploadTaskAsync(task.id) == null) {
+        l.info(
+          '[Upload] Task left current account scope, abort: ${task.filename}',
+        );
+        return;
+      }
 
       final result = await _retryOnTimeout(
         () => fmRepo.initUpload(
@@ -396,6 +426,14 @@ Future<void> uploadFile({
           return;
         }
       }
+    }
+
+    // 完成上传前再确认任务仍属于当前账号。
+    if (await storage.getUploadTaskAsync(task.id) == null) {
+      l.info(
+        '[Upload] Task left current account scope, abort: ${task.filename}',
+      );
+      return;
     }
 
     // 4. 完成上传

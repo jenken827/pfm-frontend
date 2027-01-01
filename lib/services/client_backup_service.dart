@@ -110,6 +110,12 @@ class ClientBackupService {
     final config = configs.firstWhere((c) => c.id == configId);
     if (!config.enabled) return (0, 0, 0);
 
+    // 目标目录可能之后被删除/移入回收站；开始扫描前先确认它仍可用。
+    final targetProblem = await validateBackupTargetFolder(config.targetDirId);
+    if (targetProblem != null) {
+      throw BackupTargetException(targetProblem);
+    }
+
     final storage = await Sqlite3Storage.instance();
     final transferStorage = await TransferStorage.instance();
     final l = getLogger();

@@ -325,6 +325,7 @@ class CallRecordingBackupService {
 
   /// 执行备份：扫描 + 批量建上传任务。
   Future<CallRecordingBackupResult> startBackup() async {
+    await _ensureCurrentAccount();
     if (isDesktop()) {
       _emit(
         CallRecordingBackupResult(
@@ -352,6 +353,22 @@ class CallRecordingBackupService {
     _isRunning = true;
 
     try {
+      // 目标目录可能之后被删除/移入回收站；先校验，避免扫完录音、导出
+      // 副本后才在上传阶段失败。
+      final targetProblem = await validateBackupTargetFolder(
+        _config.targetParentId,
+      );
+      if (targetProblem != null) {
+        _emit(
+          CallRecordingBackupResult(
+            status: CallRecordingStatus.error,
+            errorMessage: targetProblem,
+            lastRunAt: _config.lastRunAt,
+          ),
+        );
+        return _result;
+      }
+
       if (!await hasDirectoryAccess()) {
         _emit(
           CallRecordingBackupResult(

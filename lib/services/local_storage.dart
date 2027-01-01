@@ -193,6 +193,9 @@ class LocalStorage {
     return backupScopeIdFor(userId: current.id, serverUrl: fileServer);
   }
 
+  /// 本地传输队列等通用缓存的账号作用域（与备份共用同一套「服务器 + 用户」）。
+  String? get accountScopeId => backupScopeId;
+
   /// 纯函数版本，便于单测钉住「不同账号/服务器必须得到不同作用域」。
   static String backupScopeIdFor({required String userId, String? serverUrl}) {
     final raw = '${serverUrl ?? ''}|$userId';

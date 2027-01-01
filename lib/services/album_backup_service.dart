@@ -364,6 +364,19 @@ class AlbumBackupService {
         return _result;
       }
 
+      // 目标目录只存 ID：目录被删除/移入回收站/换了账号时，等到上传阶段
+      // 才报错会让人白等一次扫描。开始前先确认它仍存在且可写。
+      final targetProblem = await validateBackupTargetFolder(
+        config.targetParentId,
+      );
+      if (targetProblem != null) {
+        _updateStatus(
+          status: AlbumBackupStatus.error,
+          errorMessage: targetProblem,
+        );
+        return _result;
+      }
+
       // 检查权限
       final hasPermission = await requestPermission();
       if (!hasPermission) return _result;

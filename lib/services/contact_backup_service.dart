@@ -162,6 +162,18 @@ class ContactBackupService {
     _isBackingUp = true;
 
     try {
+      // 先确认目标目录仍可访问，避免导完联系人、等到上传阶段才失败。
+      final targetProblem = await validateBackupTargetFolder(
+        _config.targetParentId,
+      );
+      if (targetProblem != null) {
+        _updateStatus(
+          status: ContactBackupStatus.error,
+          errorMessage: targetProblem,
+        );
+        return _result;
+      }
+
       // 检查权限
       final hasPermission = await requestPermission();
       if (!hasPermission) return _result;

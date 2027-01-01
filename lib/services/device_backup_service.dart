@@ -236,6 +236,18 @@ class DeviceBackupService {
     _isBackingUp.add(type);
 
     try {
+      // 目标目录可能之后被删除/移入回收站；先校验，避免读完系统数据
+      // 才在上传阶段失败。
+      final targetProblem = await validateBackupTargetFolder(targetId);
+      if (targetProblem != null) {
+        _updateStatus(
+          type,
+          status: DeviceBackupStatus.error,
+          errorMessage: targetProblem,
+        );
+        return result(type);
+      }
+
       // 1. 检查权限
       final hasPermission = await requestPermission(type);
       if (!hasPermission) return result(type);

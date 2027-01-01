@@ -1496,5 +1496,20 @@
     "appCredential_revokeFailed": "撤销失败",
     "appCredential_root": "目录",
     "appCredential_scopes": "权限",
-    "@appCredential_revokeMessage": {"placeholders": {"name": {"type": "String"}}}
+    "@appCredential_revokeMessage": {"placeholders": {"name": {"type": "String"}}},
+    "privacy_dialogTitle": "隐私政策与用户协议",
+    "privacy_dialogIntro": "请仔细阅读并同意以下文件，以继续使用本应用：",
+    "privacy_userAgreement": "《用户协议》",
+    "privacy_policy": "《隐私政策》",
+    "privacy_dialogHint": "我们仅在您同意后处理必要的个人信息。您可以随时在“关于”页面查看相关文件。",
+    "privacy_agree": "同意并继续",
+    "privacy_decline": "暂不同意",
+    "privacy_noticePrefix": "登录即表示您已阅读并同意",
+    "privacy_and": "和",
+    "privacy_requiredHint": "您尚未同意隐私政策，暂时无法登录。请先阅读并同意。",
+    "privacy_reviewAction": "查看并同意",
+    "privacy_openFailed": "无法打开法律文档，请检查网络或系统浏览器",
+    "privacy_saveFailed": "无法保存隐私政策同意状态，请重试",
+    "privacy_viewDocument": "点按查看",
+    "privacy_loadFailed": "无法加载法律文档"
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pfm/l10n/app_localizations.dart';
 import 'package:pfm/design/design_tokens.dart';
+import 'package:pfm/pages/legal/legal_document_page.dart';
+import 'package:pfm/utils/legal_links.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// 关于页面
@@ -62,6 +64,13 @@ class _AboutPageState extends State<AboutPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(al.about_openSourceFailed)));
+  }
+
+  Future<void> _openLegalDocument({
+    required String title,
+    required String assetPath,
+  }) async {
+    await openLegalDocument(context, title: title, assetPath: assetPath);
   }
 
   @override
@@ -133,6 +142,30 @@ class _AboutPageState extends State<AboutPage> {
                     title: al.about_sourceGitcode,
                     subtitle: _sourceCodeGitCodeLabel,
                     onTap: () => _openSourceCode(_sourceCodeGitCodeUrl),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  _buildInfoTile(
+                    icon: Icons.description_outlined,
+                    iconBackground: PfmColors.primarySurface,
+                    iconColor: PfmColors.primary,
+                    title: al.privacy_userAgreement,
+                    subtitle: al.privacy_viewDocument,
+                    onTap: () => _openLegalDocument(
+                      title: al.privacy_userAgreement,
+                      assetPath: LegalLinks.userAgreementAsset,
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  _buildInfoTile(
+                    icon: Icons.privacy_tip_outlined,
+                    iconBackground: PfmColors.primarySurface,
+                    iconColor: PfmColors.primary,
+                    title: al.privacy_policy,
+                    subtitle: al.privacy_viewDocument,
+                    onTap: () => _openLegalDocument(
+                      title: al.privacy_policy,
+                      assetPath: LegalLinks.privacyPolicyAsset,
+                    ),
                   ),
                 ],
               ),

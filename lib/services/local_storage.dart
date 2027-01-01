@@ -35,6 +35,10 @@ class LocalStorage {
   static const String _tokenKey = 'token';
   // 服务器 URL 键
   static const String _fileServerKey = 'serverurl';
+  // 已同意的隐私政策版本键
+  static const String _privacyPolicyVersionKey = 'privacy_policy_version';
+  // 当前隐私政策版本；政策变更时递增以重新征求同意
+  static const int privacyPolicyVersion = 1;
   // 传输服务 URL 键
   static const String _transferUrlKey = 'transfer_url';
   // 照片日期解析配置缓存键（相册备份年/月归档规则，服务端下发的 JSON）
@@ -54,6 +58,17 @@ class LocalStorage {
 
   // 兼容旧调用：文件服务器已配置即可视为"已配置"
   bool get isConfigured => fileServerConfigured;
+
+  /// 用户是否已同意当前版本的隐私政策。
+  bool get hasAcceptedPrivacyPolicy {
+    final value = _settingsBox.get(_privacyPolicyVersionKey);
+    return value is int && value >= privacyPolicyVersion;
+  }
+
+  /// 记录用户已同意当前版本的隐私政策。
+  Future<void> acceptPrivacyPolicy() async {
+    await _settingsBox.put(_privacyPolicyVersionKey, privacyPolicyVersion);
+  }
 
   /// 检查用户是否已登录
   bool get isLoggedIn => user != null && token != null;

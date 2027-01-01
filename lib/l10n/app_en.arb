@@ -1192,5 +1192,20 @@
     "appCredential_revokeFailed": "Revoke failed",
     "appCredential_root": "Folder",
     "appCredential_scopes": "Scopes",
-    "@appCredential_revokeMessage": {"placeholders": {"name": {"type": "String"}}}
+    "@appCredential_revokeMessage": {"placeholders": {"name": {"type": "String"}}},
+    "privacy_dialogTitle": "Privacy Policy and User Agreement",
+    "privacy_dialogIntro": "Please read and agree to the following documents before continuing:",
+    "privacy_userAgreement": "User Agreement",
+    "privacy_policy": "Privacy Policy",
+    "privacy_dialogHint": "We process necessary personal information only after you consent. You can review these documents on the About page at any time.",
+    "privacy_agree": "Agree and continue",
+    "privacy_decline": "Not now",
+    "privacy_noticePrefix": "By signing in, you acknowledge that you have read and agree to",
+    "privacy_and": "and",
+    "privacy_requiredHint": "You have not agreed to the privacy policy yet, so sign-in is unavailable. Please read and agree first.",
+    "privacy_reviewAction": "Review and agree",
+    "privacy_openFailed": "Unable to open the legal document. Check your network or system browser.",
+    "privacy_saveFailed": "Could not save your privacy consent. Please try again.",
+    "privacy_viewDocument": "Tap to view",
+    "privacy_loadFailed": "Could not load the legal document"
 }

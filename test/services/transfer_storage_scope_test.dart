@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:pfm/models/models.dart';
 import 'package:pfm/services/transfer_storage.dart';
 import 'package:pfm_proto/native/enum.pb.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 
 class _Scope {
   String? value;
@@ -18,6 +20,10 @@ void main() {
   late TransferStorage storage;
 
   setUp(() async {
+    // 去重跳过的日志会从 GetIt 取 Talker
+    if (!GetIt.I.isRegistered<Talker>()) {
+      GetIt.I.registerSingleton<Talker>(Talker());
+    }
     dir = await Directory.systemTemp.createTemp('pfm_transfer_scope');
     Hive.init(dir.path);
     uploadBox = await Hive.openBox<Map>('upload_tasks');
@@ -133,6 +139,26 @@ void main() {
     expect((await storage.getAllDownloadTasksAsync()).map((t) => t.id), [
       'a-1',
     ]);
+  });
+
+  test('目录下载允许为同一文件新建重复下载任务', () async {
+    scope.value = 'server-a|user-1';
+    await storage.addDownloadTask(download('a-1', 'same-file'));
+
+    // 默认行为仍然按 fileId 去重
+    await storage.addDownloadTask(download('a-2', 'same-file'));
+    expect((await storage.getAllDownloadTasksAsync()).map((t) => t.id), [
+      'a-1',
+    ]);
+
+    await storage.addDownloadTask(
+      download('a-3', 'same-file'),
+      allowDuplicate: true,
+    );
+    expect(
+      (await storage.getAllDownloadTasksAsync()).map((t) => t.id).toSet(),
+      {'a-1', 'a-3'},
+    );
   });
 
   test('升级前没有作用域字段的旧任务不会显示给任何账号', () async {

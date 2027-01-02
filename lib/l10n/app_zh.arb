@@ -147,6 +147,15 @@
         }
     },
     "file_downloadFailed": "下载失败",
+    "file_downloadBatchStarted": "已开始下载 {count} 个文件",
+    "@file_downloadBatchStarted": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "file_downloadEmptyFolder": "没有可下载的文件",
     "file_newFolder": "新建文件夹",
     "file_uploadFile": "上传文件",
     "file_uploadFolder": "上传文件夹",
@@ -171,6 +180,14 @@
     },
     "file_deleteSelected": "删除已选 ({count})",
     "@file_deleteSelected": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "file_downloadSelected": "下载已选项 ({count})",
+    "@file_downloadSelected": {
         "placeholders": {
             "count": {
                 "type": "int"
@@ -569,6 +586,8 @@
     "theme_system": "跟随系统",
     "theme_systemDesc": "根据系统设置自动切换",
     "theme_color": "主题颜色",
+    "theme_random": "随机",
+    "theme_randomDesc": "每次启动将随机选择主题颜色",
     "about_title": "关于",
     "about_version": "版本号",
     "about_appTitle": "个人文件管理器",

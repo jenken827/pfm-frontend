@@ -82,6 +82,7 @@ class TransferAddDownloadEvent extends TransferEvent {
     required this.savePath,
     this.fileHash,
     this.providerId,
+    this.allowDuplicate = false,
   });
 
   final String fileId;
@@ -92,6 +93,10 @@ class TransferAddDownloadEvent extends TransferEvent {
 
   /// 指定下载的存储提供者 ID（可选，为空则由后端自动选择最优提供者）
   final int? providerId;
+
+  /// 允许同一个服务端文件再建一个下载任务（目录递归下载到新位置时需要）。
+  /// 默认沿用按 fileId 去重的行为。
+  final bool allowDuplicate;
 }
 
 /// Tab 页切换

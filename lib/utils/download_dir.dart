@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pfm/services/logger.dart';
 
@@ -70,7 +71,9 @@ class DownloadDir {
 
     final dir = await _invokeNative<String>('getPublicDownloadsDir');
     if (dir == null || dir.isEmpty) {
-      getLogger().warning('public downloads dir unavailable (native channel missing)');
+      getLogger().warning(
+        'public downloads dir unavailable (native channel missing)',
+      );
       _publishUnavailable = true;
       return null;
     }
@@ -87,9 +90,26 @@ class DownloadDir {
     return dir;
   }
 
+  /// 根据私有下载路径计算发布到公共目录时的相对子目录（不含首尾分隔符）。
+  ///
+  /// 例如私有目录为 `/.../Download/`、文件为
+  /// `/.../Download/相册/2024/a.jpg`，返回 `相册/2024`。文件直接位于下载根目录
+  /// 或路径不在下载目录下时返回空串。
+  static String relativePublishDirFor({
+    required String localPath,
+    required String writeDir,
+  }) {
+    final base = p.normalize(p.absolute(writeDir));
+    final dir = p.dirname(p.normalize(p.absolute(localPath)));
+    if (p.equals(base, dir)) return '';
+    if (!p.isWithin(base, dir)) return '';
+    return p.relative(dir, from: base);
+  }
+
   /// 发布已完成下载的私有文件到公共下载目录。
   ///
-  /// [localPath] 私有目录中的文件绝对路径；[fileName] 期望在公共目录中呈现的名称。
+  /// [localPath] 私有目录中的文件绝对路径；[fileName] 期望在公共目录中呈现的名称；
+  /// [relativeDir] 相对公共「下载」根目录的子目录（如 `相册/2024`，可为空）。
   ///
   /// 成功返回 [PublishResult]（含实际落地路径与可打开的 uri），
   /// 失败返回 null（调用方保留私有文件，不要视为下载失败）。
@@ -98,13 +118,18 @@ class DownloadDir {
   static Future<PublishResult?> publish({
     required String localPath,
     required String fileName,
+    String relativeDir = '',
   }) async {
     if (!publishNeeded) return null;
 
     try {
       final res = await _channel.invokeMapMethod<String, dynamic>(
         'publishToDownloads',
-        {'srcPath': localPath, 'fileName': fileName},
+        {
+          'srcPath': localPath,
+          'fileName': fileName,
+          'relativeDir': relativeDir,
+        },
       );
       final result = PublishResult.fromMap(res);
       if (result == null) return null;
@@ -169,7 +194,9 @@ class DownloadDir {
   // ================================================================
 
   static String _withTrailingSeparator(String path) =>
-      path.endsWith(Platform.pathSeparator) ? path : '$path${Platform.pathSeparator}';
+      path.endsWith(Platform.pathSeparator)
+      ? path
+      : '$path${Platform.pathSeparator}';
 
   /// 写探测：确认目录真实可写
   static Future<bool> _probeWritable(String dirPath) async {

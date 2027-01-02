@@ -17,6 +17,7 @@ import 'package:pfm/router/files_route.dart';
 import 'package:pfm/pages/files/file_preview_page.dart';
 import 'package:pfm/pages/files/preview_router.dart';
 import 'package:pfm/pages/files/folder_picker_page.dart';
+import 'package:pfm/services/download_folder_planner.dart';
 import 'package:pfm/services/local_storage.dart';
 import 'package:pfm/services/recent_files_storage.dart';
 import 'package:pfm/utils/utils.dart';
@@ -930,15 +931,18 @@ class _FileViewState extends State<_FileView> {
                 context.push(FileDetailRoute().location, extra: file);
               },
             ),
-            if (!isFolder)
-              _MenuTile(
-                icon: Icons.download_outlined,
-                title: al.file_download,
-                onTap: () async {
-                  Navigator.pop(ctx);
+            _MenuTile(
+              icon: Icons.download_outlined,
+              title: al.file_download,
+              onTap: () async {
+                Navigator.pop(ctx);
+                if (isFolder) {
+                  await _downloadEntries(context, [file]);
+                } else {
                   await _downloadFile(context, file);
-                },
-              ),
+                }
+              },
+            ),
             _MenuTile(
               icon: Icons.edit_outlined,
               title: al.file_rename,
@@ -1038,6 +1042,24 @@ class _FileViewState extends State<_FileView> {
   // 下载
   // ============================================================
 
+  void _enqueueDownloadTask(
+    File file,
+    String fileName,
+    String savePath, {
+    bool allowDuplicate = false,
+  }) {
+    GetIt.I.get<TransferBloc>().add(
+      TransferAddDownloadEvent(
+        fileId: file.id,
+        filename: fileName,
+        fileSize: file.size.toInt(),
+        savePath: savePath,
+        fileHash: file.hash,
+        allowDuplicate: allowDuplicate,
+      ),
+    );
+  }
+
   Future<void> _downloadFile(BuildContext context, File file) async {
     final al = AppLocalizations.of(context);
     try {
@@ -1048,18 +1070,69 @@ class _FileViewState extends State<_FileView> {
       final initialPath = '$downloadDir/$fileName';
       final savePath = await FileUtils.getUniqueFilePath(initialPath);
       if (!context.mounted) return;
-      GetIt.I.get<TransferBloc>().add(
-        TransferAddDownloadEvent(
-          fileId: file.id,
-          filename: fileName,
-          fileSize: file.size.toInt(),
-          savePath: savePath,
-          fileHash: file.hash,
-        ),
-      );
+      _enqueueDownloadTask(file, fileName, savePath);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(al.file_downloadStarted(fileName))),
       );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${al.file_downloadFailed}: $e')),
+        );
+      }
+    }
+  }
+
+  /// 下载选中的文件/文件夹。文件夹会递归展开，在下载目录中自动创建目录结构。
+  Future<void> _downloadEntries(
+    BuildContext context,
+    List<File> selected,
+  ) async {
+    if (selected.isEmpty) return;
+    final al = AppLocalizations.of(context);
+    final fmRepo = context.read<FmRepository>();
+    try {
+      // 下载到应用私有目录，完成后再发布到公共「下载」（分区存储限制）
+      final downloadDir = await DownloadDir.resolveWriteDir();
+      if (!context.mounted) return;
+
+      final plan = await DownloadFolderPlanner.plan(
+        selected: selected,
+        downloadDir: downloadDir,
+        loadChildren: (folderId) => DownloadFolderPlanner.loadAllChildren(
+          folderId: folderId,
+          fetchPage:
+              ({required parentId, required offset, required pageSize}) =>
+                  fmRepo.getFileList(
+                    parentId: parentId,
+                    offset: offset,
+                    pageSize: pageSize,
+                  ),
+        ),
+      );
+      if (!context.mounted) return;
+
+      // 先建目录：空目录不会产生下载任务，必须在入队前落到本地。
+      for (final dirPath in plan.directories) {
+        await Directory(dirPath).create(recursive: true);
+      }
+      if (!context.mounted) return;
+
+      for (final target in plan.entries) {
+        _enqueueDownloadTask(
+          target.file,
+          target.fileName,
+          target.savePath,
+          allowDuplicate: target.allowDuplicate,
+        );
+      }
+      if (!context.mounted) return;
+
+      final message = plan.entries.isNotEmpty
+          ? al.file_downloadBatchStarted(plan.entries.length)
+          : al.file_downloadEmptyFolder;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1431,6 +1504,15 @@ class _FileViewState extends State<_FileView> {
                 context.read<FileBloc>().add(const FileSelectAllEvent());
               },
             ),
+            if (state.selectedFiles.isNotEmpty)
+              _MenuTile(
+                icon: Icons.download_outlined,
+                title: al.file_downloadSelected(state.selectedFiles.length),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _downloadEntries(context, state.selectedFiles);
+                },
+              ),
             _MenuTile(
               icon: Icons.drive_file_move_outlined,
               title: al.file_moveSelected(state.selectedFiles.length),

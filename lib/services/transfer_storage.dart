@@ -353,27 +353,32 @@ class TransferStorage {
 
   // ==================== Download Tasks ====================
 
-  Future<void> addDownloadTask(DownloadTaskRecord task) async {
+  Future<void> addDownloadTask(
+    DownloadTaskRecord task, {
+    bool allowDuplicate = false,
+  }) async {
     final scope = _scope;
     // 去重只看当前账号的任务，不能把另一账号的同文件任务当成重复。
-    for (final raw in _scopedValues(_downloadBox, scope)) {
-      final m = Map<String, dynamic>.from(raw);
-      if (m['file_id'] == task.fileId) {
-        final s = m['status'] as int? ?? 0;
-        // 跳过活跃状态：pending(0) / downloading(1) / paused(5) / predownload(6)
-        if (s == DownloadStatus.pending.index ||
-            s == DownloadStatus.downloading.index ||
-            s == DownloadStatus.paused.index ||
-            s == DownloadStatus.predownload.index) {
-          getLogger().info(
-            'Download task already exists for file ${task.fileId}, skip',
-          );
-          return;
-        }
-        // 已完成的任务也跳过，避免重复下载
-        if (s == DownloadStatus.completed.index) {
-          getLogger().info('File ${task.fileId} already downloaded, skip');
-          return;
+    if (!allowDuplicate) {
+      for (final raw in _scopedValues(_downloadBox, scope)) {
+        final m = Map<String, dynamic>.from(raw);
+        if (m['file_id'] == task.fileId) {
+          final s = m['status'] as int? ?? 0;
+          // 跳过活跃状态：pending(0) / downloading(1) / paused(5) / predownload(6)
+          if (s == DownloadStatus.pending.index ||
+              s == DownloadStatus.downloading.index ||
+              s == DownloadStatus.paused.index ||
+              s == DownloadStatus.predownload.index) {
+            getLogger().info(
+              'Download task already exists for file ${task.fileId}, skip',
+            );
+            return;
+          }
+          // 已完成的任务也跳过，避免重复下载
+          if (s == DownloadStatus.completed.index) {
+            getLogger().info('File ${task.fileId} already downloaded, skip');
+            return;
+          }
         }
       }
     }

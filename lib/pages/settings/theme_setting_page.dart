@@ -107,14 +107,7 @@ class ThemeSettingPage extends StatelessWidget {
             const SizedBox(height: PfmSpacing.xxxl),
 
             // 主题颜色
-            Text(
-              al.theme_color,
-              style: PfmTypography.titleSmall.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: PfmSpacing.md),
-            _ThemeColorGrid(currentColor: ls.currentThemeName),
+            _ThemeColorSection(currentColor: ls.currentThemeName),
           ],
         ),
       ),
@@ -122,64 +115,202 @@ class ThemeSettingPage extends StatelessWidget {
   }
 }
 
-/// 主题颜色选择网格
+/// 主题颜色区域：标题、随机开关、色板网格。
+class _ThemeColorSection extends StatefulWidget {
+  const _ThemeColorSection({required this.currentColor});
+
+  final String currentColor;
+
+  @override
+  State<_ThemeColorSection> createState() => _ThemeColorSectionState();
+}
+
+class _ThemeColorSectionState extends State<_ThemeColorSection> {
+  final _ls = GetIt.I<LocalStorage>();
+  late bool _isRandom;
+
+  @override
+  void initState() {
+    super.initState();
+    _isRandom = _ls.themeLanguage.themeName == 'random';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              al.theme_color,
+              style: PfmTypography.titleSmall.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              al.theme_random,
+              style: PfmTypography.bodyMedium.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            Checkbox(
+              value: _isRandom,
+              onChanged: (bool? value) async {
+                if (value == null) return;
+                await _ls.saveThemeLanguage(
+                  _ls.themeLanguage.copyWith(
+                    themeName: value ? 'random' : _ls.currentThemeName,
+                  ),
+                );
+                if (!mounted) return;
+                setState(() => _isRandom = value);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: PfmSpacing.md),
+        if (_isRandom)
+          Text(
+            al.theme_randomDesc,
+            style: PfmTypography.bodyMedium.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          _ThemeColorGrid(currentColor: widget.currentColor),
+      ],
+    );
+  }
+}
+
+/// 主题颜色选择网格。
 class _ThemeColorGrid extends StatelessWidget {
   const _ThemeColorGrid({required this.currentColor});
 
   final String currentColor;
 
-  List<_ColorOption> get _colors {
-    return AppTheme.colorSchemes
-        .map((scheme) => _ColorOption(name: scheme.name, color: scheme))
-        .toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Wrap(
-      spacing: PfmSpacing.md,
-      runSpacing: PfmSpacing.md,
-      children: _colors.map((option) {
-        final isSelected = currentColor == option.name;
-        // 生成该主题方案的预览颜色
-        final previewColor = FlexThemeData.light(scheme: option.color)
-            .colorScheme
-            .primary;
-        final checkColor =
-            ThemeData.estimateBrightnessForColor(previewColor) ==
-                Brightness.dark
-            ? Colors.white
-            : Colors.black;
-        return GestureDetector(
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 120,
+        mainAxisExtent: 82,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+      ),
+      itemCount: AppTheme.colorSchemes.length,
+      itemBuilder: (context, index) {
+        final scheme = AppTheme.colorSchemes[index];
+        return _ColorSchemeCard(
+          scheme: scheme,
+          isSelected: scheme.name == currentColor,
           onTap: () async {
             final ls = GetIt.I.get<LocalStorage>();
-            final tl = ls.themeLanguage.copyWith(themeName: option.name);
-            await ls.saveThemeLanguage(tl);
+            await ls.saveThemeLanguage(
+              ls.themeLanguage.copyWith(themeName: scheme.name),
+            );
           },
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: previewColor,
-              borderRadius: BorderRadius.circular(PfmRadius.lg),
-              border: isSelected
-                  ? Border.all(color: theme.colorScheme.onSurface, width: 3)
-                  : null,
-            ),
-            child: isSelected
-                ? Icon(Icons.check, color: checkColor, size: 20)
-                : null,
-          ),
         );
-      }).toList(),
+      },
     );
   }
 }
 
-class _ColorOption {
-  final String name;
-  final FlexScheme color;
+class _ColorSchemeCard extends StatelessWidget {
+  const _ColorSchemeCard({
+    required this.scheme,
+    required this.isSelected,
+    required this.onTap,
+  });
 
-  const _ColorOption({required this.name, required this.color});
+  final FlexScheme scheme;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final schemeColor = FlexColor.schemes[scheme]?.light;
+    if (schemeColor == null) {
+      return const SizedBox();
+    }
+    final theme = Theme.of(context);
+    final primaryColor = schemeColor.primary;
+    final secondaryColor = schemeColor.secondary;
+    final tertiaryColor = schemeColor.tertiary;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: isSelected ? 4 : 1,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PfmRadius.md),
+        side: isSelected
+            ? BorderSide(color: theme.colorScheme.primary, width: 2)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(PfmRadius.md),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: primaryColor,
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(PfmRadius.sm),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(color: secondaryColor),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: tertiaryColor,
+                        borderRadius: const BorderRadius.only(
+                          topRight: Radius.circular(PfmRadius.sm),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: PfmSpacing.sm,
+                vertical: PfmSpacing.xs,
+              ),
+              child: Text(
+                AppTheme.schemeDisplayName(scheme),
+                style: PfmTypography.bodySmall.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                ),
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

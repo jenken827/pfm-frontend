@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_ce_flutter/adapters.dart';
 import 'package:pfm_proto/native/file.pb.dart' show PhotoDateConfig;
 import 'package:pfm/services/album_backup_service.dart';
+import 'package:pfm/services/app_theme.dart';
 import 'package:pfm/services/logger.dart';
 import 'package:pfm/services/secure_storage.dart';
 
@@ -149,8 +149,9 @@ class LocalStorage {
         return tl;
       }
       if (tl.themeName == 'random') {
-        _currentThemeName =
-            FlexScheme.values[Random().nextInt(FlexScheme.values.length)].name;
+        _currentThemeName = AppTheme
+            .colorSchemes[Random().nextInt(AppTheme.colorSchemes.length)]
+            .name;
       } else {
         _currentThemeName = tl.themeName;
       }
@@ -159,7 +160,7 @@ class LocalStorage {
     }
     //没有记录配置，初始化
     if (_currentThemeName.isEmpty) {
-      _currentThemeName = FlexScheme.values[0].name;
+      _currentThemeName = AppTheme.defaultScheme.name;
     }
     return ThemeLanguage(
       themeMode: ThemeMode.light,

@@ -45,8 +45,7 @@ Future<void> downloadFile({
     // 检查是否是历史版本下载（格式：history:{historyId}）
     if (task.fileId.startsWith('history:')) {
       final historyId = task.fileId.substring(8); // 移除 'history:' 前缀
-      downloadUrl =
-          '$baseUrl/api/file/history/download?id=$historyId'; // baseUrl already resolved to transferUrl in caller
+      downloadUrl = '$baseUrl/api/file/history/download?id=$historyId'; // baseUrl already resolved to transferUrl in caller
     } else {
       downloadUrl = '$baseUrl/api/file/stream/download?file_id=${task.fileId}';
       if (task.providerId != null) {
@@ -663,9 +662,21 @@ Future<void> _publishIfNeeded({
     return;
   }
 
+  var relativeDir = '';
+  try {
+    final writeDir = await DownloadDir.resolveWriteDir();
+    relativeDir = DownloadDir.relativePublishDirFor(
+      localPath: localPath,
+      writeDir: writeDir,
+    );
+  } catch (e) {
+    l.warning('resolve publish relative dir failed: $e');
+  }
+
   final published = await DownloadDir.publish(
     localPath: localPath,
     fileName: task.filename,
+    relativeDir: relativeDir,
   );
   if (published == null) {
     l.warning('publish failed, keeping private copy at $localPath');

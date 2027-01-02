@@ -13,28 +13,35 @@ final class AppTheme {
 
   final String themeName;
 
-  /// 主题设置页展示的色板。只保留一组克制的常用色，不展示 FlexScheme 的
-  /// 全部 67 个方案（太多了会显得花哨）。
-  static const List<FlexScheme> colorSchemes = [
-    FlexScheme.material,
-    FlexScheme.blueM3,
-    FlexScheme.indigoM3,
-    FlexScheme.tealM3,
-    FlexScheme.greenM3,
-    FlexScheme.amber,
-    FlexScheme.orangeM3,
-    FlexScheme.redM3,
-    FlexScheme.pinkM3,
-    FlexScheme.purpleM3,
-    FlexScheme.greyLaw,
-  ];
+  /// 主题设置页展示的色板：与 Homekeeper 一致，使用 FlexScheme 全量方案。
+  ///
+  /// `custom` 需要外部提供完整颜色表，不能作为可直接选用的预设，因此排除。
+  static final List<FlexScheme> colorSchemes = List<FlexScheme>.unmodifiable(
+    FlexScheme.values.where((scheme) => scheme != FlexScheme.custom),
+  );
 
   static const FlexScheme defaultScheme = FlexScheme.material;
 
-  /// 把本地保存的主题名解析成展示列表中的 FlexScheme。
+  /// 色板名称转成可读标签（`blueM3` → `Blue M3`）。
+  static String schemeDisplayName(FlexScheme scheme) {
+    final name = scheme.name;
+    final buffer = StringBuffer();
+    for (var i = 0; i < name.length; i++) {
+      final char = name[i];
+      final code = char.codeUnitAt(0);
+      if (i > 0 && code >= 65 && code <= 90) {
+        buffer.write(' ');
+      }
+      buffer.write(char);
+    }
+    final label = buffer.toString();
+    return label[0].toUpperCase() + label.substring(1);
+  }
+
+  /// 把本地保存的主题名解析成当前色板列表中的 FlexScheme。
   ///
-  /// 老版本可能存过其它方案（或未知名称），不在当前精选列表里的一律回退
-  /// 默认方案，避免界面显示的色板与实际主题不一致。
+  /// 未知名称或已排除的方案一律回退默认方案，避免界面显示的色板与
+  /// 实际主题不一致。
   FlexScheme get scheme {
     for (final candidate in colorSchemes) {
       if (candidate.name == themeName) return candidate;

@@ -570,10 +570,16 @@ class BackgroundService {
   }
 
   /// 新增下载任务
-  Future<void> scheduleNewDownloadTask(DownloadTaskRecord task) async {
+  Future<void> scheduleNewDownloadTask(
+    DownloadTaskRecord task, {
+    bool allowDuplicate = false,
+  }) async {
     _logger.info('Adding new download task: ${task.id}');
     task.status = DownloadStatus.pending;
-    await _transferStorage.addDownloadTask(task);
+    await _transferStorage.addDownloadTask(
+      task,
+      allowDuplicate: allowDuplicate,
+    );
     await scheduleDownload(task.id, true);
   }
 

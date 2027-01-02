@@ -147,6 +147,14 @@
         }
     },
     "file_downloadFailed": "下载失败",
+    "file_downloadBatchStarted": "已开始下载 {count} 个文件",
+    "@file_downloadBatchStarted": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
     "file_newFolder": "新建文件夹",
     "file_uploadFile": "上传文件",
     "file_uploadFolder": "上传文件夹",
@@ -171,6 +179,14 @@
     },
     "file_deleteSelected": "删除已选 ({count})",
     "@file_deleteSelected": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "file_downloadSelected": "下载已选文件 ({count})",
+    "@file_downloadSelected": {
         "placeholders": {
             "count": {
                 "type": "int"

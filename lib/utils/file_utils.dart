@@ -6,11 +6,20 @@ class FileUtils {
   ///
   /// 如果文件已存在，自动添加数字后缀
   /// 例如：file.txt → file (1).txt → file (2).txt
-  static Future<String> getUniqueFilePath(String basePath) async {
-    final file = File(basePath);
+  ///
+  /// 批量下载时，多个目标会在任务真正落盘前先一起取路径；传 [reservedPaths]
+  /// 可把已分配给同批其它文件的路径也视为占用，避免它们被解析成同一个文件。
+  static Future<String> getUniqueFilePath(
+    String basePath, {
+    Set<String>? reservedPaths,
+  }) async {
+    Future<bool> isTaken(String path) async {
+      if (reservedPaths?.contains(path) ?? false) return true;
+      return File(path).exists();
+    }
 
-    // 如果文件不存在，直接返回原路径
-    if (!await file.exists()) {
+    // 如果文件不存在且未被预留，直接返回原路径
+    if (!await isTaken(basePath)) {
       return basePath;
     }
 
@@ -35,9 +44,8 @@ class FileUtils {
     while (true) {
       final newName = '$baseName ($counter)$extension';
       final newPath = '$dir${Platform.pathSeparator}$newName';
-      final newFile = File(newPath);
 
-      if (!await newFile.exists()) {
+      if (!await isTaken(newPath)) {
         return newPath;
       }
 

@@ -155,6 +155,7 @@
             }
         }
     },
+    "file_downloadEmptyFolder": "没有可下载的文件",
     "file_newFolder": "新建文件夹",
     "file_uploadFile": "上传文件",
     "file_uploadFolder": "上传文件夹",
@@ -185,7 +186,7 @@
             }
         }
     },
-    "file_downloadSelected": "下载已选文件 ({count})",
+    "file_downloadSelected": "下载已选项 ({count})",
     "@file_downloadSelected": {
         "placeholders": {
             "count": {

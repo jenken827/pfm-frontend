@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 /// 文件工具类
 class FileUtils {
   /// 生成唯一的文件路径
@@ -15,7 +17,9 @@ class FileUtils {
   }) async {
     Future<bool> isTaken(String path) async {
       if (reservedPaths?.contains(path) ?? false) return true;
-      return File(path).exists();
+      // 同名目录也占用了这个文件路径，不能直接写进去。
+      return await FileSystemEntity.type(path, followLinks: false) !=
+          FileSystemEntityType.notFound;
     }
 
     // 如果文件不存在且未被预留，直接返回原路径
@@ -24,9 +28,8 @@ class FileUtils {
     }
 
     // 分离文件名和扩展名
-    final lastSeparator = basePath.lastIndexOf(Platform.pathSeparator);
-    final dir = basePath.substring(0, lastSeparator);
-    final fileName = basePath.substring(lastSeparator + 1);
+    final dir = p.dirname(basePath);
+    final fileName = p.basename(basePath);
 
     final lastDotIndex = fileName.lastIndexOf('.');
     String baseName;
@@ -43,7 +46,7 @@ class FileUtils {
     int counter = 1;
     while (true) {
       final newName = '$baseName ($counter)$extension';
-      final newPath = '$dir${Platform.pathSeparator}$newName';
+      final newPath = p.join(dir, newName);
 
       if (!await isTaken(newPath)) {
         return newPath;
@@ -55,7 +58,45 @@ class FileUtils {
       if (counter > 10000) {
         // 使用时间戳作为后备方案
         final timestamp = DateTime.now().millisecondsSinceEpoch;
-        return '$dir${Platform.pathSeparator}${baseName}_$timestamp$extension';
+        return p.join(dir, '${baseName}_$timestamp$extension');
+      }
+    }
+  }
+
+  /// 生成唯一的目录路径。
+  ///
+  /// 与文件不同：已存在的同名目录可以复用（按目录合并下载），但当同名位置
+  /// 是文件、符号链接，或已被同批其它目标预留时，追加 ` (1)`、` (2)` 后缀。
+  /// 目录名里的点号不当作扩展名处理，例如 `v1.2` → `v1.2 (1)`。
+  static Future<String> getUniqueDirectoryPath(
+    String basePath, {
+    Set<String>? reservedPaths,
+  }) async {
+    Future<bool> isTaken(String path) async {
+      if (reservedPaths?.contains(path) ?? false) return true;
+      final type = await FileSystemEntity.type(path, followLinks: false);
+      return type != FileSystemEntityType.notFound &&
+          type != FileSystemEntityType.directory;
+    }
+
+    if (!await isTaken(basePath)) {
+      return basePath;
+    }
+
+    final dir = p.dirname(basePath);
+    final name = p.basename(basePath);
+    int counter = 1;
+    while (true) {
+      final newPath = p.join(dir, '$name ($counter)');
+      if (!await isTaken(newPath)) {
+        return newPath;
+      }
+
+      counter++;
+
+      if (counter > 10000) {
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        return p.join(dir, '${name}_$timestamp');
       }
     }
   }

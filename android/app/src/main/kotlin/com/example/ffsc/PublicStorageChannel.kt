@@ -35,9 +35,10 @@ import java.io.OutputStream
  * 提供方法：
  * - getPublicDownloadsDir: 公共下载目录绝对路径（仅用于展示/兜底）
  * - getSdkInt: 系统 API 级别（Dart 侧据此决定权限分流）
- * - publishToDownloads(srcPath, fileName): 把私有文件发布到公共「下载」，返回
- *   `{path, uri}`——path 是实际落地的绝对路径（重名时系统会追加 " (1)" 后缀），
- *   uri 是 MediaStore 的 content:// uri（仅 API 29+ 非空），供打开文件使用。
+ * - publishToDownloads(srcPath, fileName, relativeDir): 把私有文件发布到公共
+ *   「下载」下可选子目录，返回 `{path, uri}`——path 是实际落地的绝对路径
+ *   （重名时系统会追加 " (1)" 后缀），uri 是 MediaStore 的 content:// uri
+ *   （仅 API 29+ 非空），供打开文件使用。
  * - openPublished(uri, mimeType): 用 content:// uri 打开已发布文件
  * - deletePublicFile(target): 删除已发布的公共文件
  *
@@ -57,6 +58,7 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
             "publishToDownloads" -> {
                 val srcPath = call.argument<String>("srcPath")
                 val fileName = call.argument<String>("fileName")
+                val relativeDir = call.argument<String>("relativeDir")
                 if (srcPath.isNullOrEmpty() || fileName.isNullOrEmpty()) {
                     result.error("BAD_ARGS", "srcPath/fileName required", null)
                     return
@@ -64,7 +66,7 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
                 // 拷贝是大文件阻塞 IO，必须放到工作线程
                 Thread {
                     try {
-                        postSuccess(result, publish(srcPath, fileName))
+                        postSuccess(result, publish(srcPath, fileName, relativeDir))
                     } catch (e: Exception) {
                         postError(result, e)
                     }
@@ -118,18 +120,27 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
      * 返回实际落地的绝对路径（MediaStore 可能因重名自动改名）。
      * 不删除源文件——源文件的删除由调用方在确认发布成功后执行，保证失败可回滚。
      */
-    private fun publish(srcPath: String, fileName: String): Map<String, Any?> {
+    private fun publish(
+        srcPath: String,
+        fileName: String,
+        relativeDir: String?,
+    ): Map<String, Any?> {
         val src = File(srcPath)
         if (!src.exists()) throw IllegalArgumentException("source not found: $srcPath")
+        val safeDir = sanitizeRelativeDir(relativeDir)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            publishViaMediaStore(src, fileName)
+            publishViaMediaStore(src, fileName, safeDir)
         } else {
-            publishViaFileRename(src, fileName)
+            publishViaFileRename(src, fileName, safeDir)
         }
     }
 
     /** API 29+：MediaStore 插入记录 → openOutputStream 流式拷贝 */
-    private fun publishViaMediaStore(src: File, fileName: String): Map<String, Any?> {
+    private fun publishViaMediaStore(
+        src: File,
+        fileName: String,
+        relativeDir: String,
+    ): Map<String, Any?> {
         // 始终写入 Downloads 集合：目标位置是公共「下载」（RELATIVE_PATH=Download/）。
         // MediaStore.Images 对应 Pictures/，用它写 Download/ 会得到不一致的记录，
         // 且相册类应用同样能扫描到 Download/ 下的图片，无需换集合。
@@ -137,7 +148,7 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
 
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, RELATIVE_DOWNLOAD_DIR)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePathFor(relativeDir))
             // IS_PENDING=1：写入期间其他应用看不到半截文件，写完置 0 才可见
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -164,7 +175,8 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
 
         // path 供展示/去重，uri 供打开（content:// 不需要 MANAGE_EXTERNAL_STORAGE，
         // 因为读权限由 MediaStore 授予本应用该条记录）
-        val path = queryAbsolutePath(uri) ?: "${publicDownloadsDir()}/$fileName"
+        val path = queryAbsolutePath(uri, relativeDir)
+            ?: File(publicDirFor(relativeDir), fileName).absolutePath
         return mapOf("path" to path, "uri" to uri.toString())
     }
 
@@ -175,7 +187,7 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
      * IllegalArgumentException，因此仅作可选项并单独 try/catch；
      * 拿不到时退化为「公共下载目录 + 实际 DISPLAY_NAME」，两者等价。
      */
-    private fun queryAbsolutePath(uri: Uri): String? {
+    private fun queryAbsolutePath(uri: Uri, relativeDir: String): String? {
         val projection = arrayOf(
             MediaStore.MediaColumns.DATA,
             MediaStore.MediaColumns.DISPLAY_NAME,
@@ -196,7 +208,9 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
                 val nameIdx = it.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
                 if (nameIdx >= 0) {
                     val name = it.getString(nameIdx)
-                    if (!name.isNullOrEmpty()) return "${publicDownloadsDir()}/$name"
+                    if (!name.isNullOrEmpty()) {
+                        return File(publicDirFor(relativeDir), name).absolutePath
+                    }
                 }
             }
         }
@@ -217,8 +231,12 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
     }
 
     /** API < 29：公共目录普通可写，优先 rename，跨挂载点退化为拷贝+删源 */
-    private fun publishViaFileRename(src: File, fileName: String): Map<String, Any?> {
-        val dir = File(publicDownloadsDir())
+    private fun publishViaFileRename(
+        src: File,
+        fileName: String,
+        relativeDir: String,
+    ): Map<String, Any?> {
+        val dir = publicDirFor(relativeDir)
         if (!dir.exists() && !dir.mkdirs()) {
             throw IllegalStateException("cannot create dir: ${dir.absolutePath}")
         }
@@ -340,6 +358,35 @@ class PublicStorageChannel(private val context: Context) : MethodChannel.MethodC
     // ================================================================
     // 工具
     // ================================================================
+
+    /** 校验并规范化相对子目录；拒绝绝对路径、`.`/`..` 和空路径段。 */
+    private fun sanitizeRelativeDir(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        if (raw.startsWith("/") || raw.startsWith("\\")) {
+            throw IllegalArgumentException("relative dir must be relative")
+        }
+        val segments = raw.split('/', '\\')
+        if (segments.any {
+                it.isEmpty() || it == "." || it == ".." || it.contains('\u0000')
+            }) {
+            throw IllegalArgumentException("invalid relative dir: $raw")
+        }
+        return segments.joinToString("/")
+    }
+
+    private fun relativePathFor(relativeDir: String): String =
+        if (relativeDir.isEmpty()) {
+            RELATIVE_DOWNLOAD_DIR
+        } else {
+            "$RELATIVE_DOWNLOAD_DIR$relativeDir/"
+        }
+
+    private fun publicDirFor(relativeDir: String): File =
+        if (relativeDir.isEmpty()) {
+            File(publicDownloadsDir())
+        } else {
+            File(publicDownloadsDir(), relativeDir)
+        }
 
     /**
      * 公共下载目录绝对路径。

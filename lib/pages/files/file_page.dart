@@ -17,6 +17,7 @@ import 'package:pfm/router/files_route.dart';
 import 'package:pfm/pages/files/file_preview_page.dart';
 import 'package:pfm/pages/files/preview_router.dart';
 import 'package:pfm/pages/files/folder_picker_page.dart';
+import 'package:pfm/services/download_folder_planner.dart';
 import 'package:pfm/services/local_storage.dart';
 import 'package:pfm/services/recent_files_storage.dart';
 import 'package:pfm/utils/utils.dart';
@@ -930,15 +931,18 @@ class _FileViewState extends State<_FileView> {
                 context.push(FileDetailRoute().location, extra: file);
               },
             ),
-            if (!isFolder)
-              _MenuTile(
-                icon: Icons.download_outlined,
-                title: al.file_download,
-                onTap: () async {
-                  Navigator.pop(ctx);
+            _MenuTile(
+              icon: Icons.download_outlined,
+              title: al.file_download,
+              onTap: () async {
+                Navigator.pop(ctx);
+                if (isFolder) {
+                  await _downloadEntries(context, [file]);
+                } else {
                   await _downloadFile(context, file);
-                },
-              ),
+                }
+              },
+            ),
             _MenuTile(
               icon: Icons.edit_outlined,
               title: al.file_rename,
@@ -1038,7 +1042,12 @@ class _FileViewState extends State<_FileView> {
   // 下载
   // ============================================================
 
-  void _enqueueDownloadTask(File file, String fileName, String savePath) {
+  void _enqueueDownloadTask(
+    File file,
+    String fileName,
+    String savePath, {
+    bool allowDuplicate = false,
+  }) {
     GetIt.I.get<TransferBloc>().add(
       TransferAddDownloadEvent(
         fileId: file.id,
@@ -1046,6 +1055,7 @@ class _FileViewState extends State<_FileView> {
         fileSize: file.size.toInt(),
         savePath: savePath,
         fileHash: file.hash,
+        allowDuplicate: allowDuplicate,
       ),
     );
   }
@@ -1073,36 +1083,56 @@ class _FileViewState extends State<_FileView> {
     }
   }
 
-  /// 批量下载已选文件到同一个目录；文件夹不参与下载，调用方只传入文件。
-  Future<void> _downloadFiles(BuildContext context, List<File> files) async {
-    if (files.isEmpty) return;
+  /// 下载选中的文件/文件夹。文件夹会递归展开，在下载目录中自动创建目录结构。
+  Future<void> _downloadEntries(
+    BuildContext context,
+    List<File> selected,
+  ) async {
+    if (selected.isEmpty) return;
     final al = AppLocalizations.of(context);
+    final fmRepo = context.read<FmRepository>();
     try {
       // 下载到应用私有目录，完成后再发布到公共「下载」（分区存储限制）
       final downloadDir = await DownloadDir.resolveWriteDir();
       if (!context.mounted) return;
 
-      // 同批任务会在真正写文件前一起排队，需要预留已分配的目标路径，
-      // 否则“a.txt”和“a (1).txt”同时在选中列表里时可能落到同一个文件名。
-      final reservedPaths = <String>{};
-      final targets = <({File file, String fileName, String savePath})>[];
-      for (final file in files) {
-        final fileName = file.name.isNotEmpty ? file.name : 'unnamed';
-        final savePath = await FileUtils.getUniqueFilePath(
-          '$downloadDir/$fileName',
-          reservedPaths: reservedPaths,
-        );
-        reservedPaths.add(savePath);
-        targets.add((file: file, fileName: fileName, savePath: savePath));
+      final plan = await DownloadFolderPlanner.plan(
+        selected: selected,
+        downloadDir: downloadDir,
+        loadChildren: (folderId) => DownloadFolderPlanner.loadAllChildren(
+          folderId: folderId,
+          fetchPage:
+              ({required parentId, required offset, required pageSize}) =>
+                  fmRepo.getFileList(
+                    parentId: parentId,
+                    offset: offset,
+                    pageSize: pageSize,
+                  ),
+        ),
+      );
+      if (!context.mounted) return;
+
+      // 先建目录：空目录不会产生下载任务，必须在入队前落到本地。
+      for (final dirPath in plan.directories) {
+        await Directory(dirPath).create(recursive: true);
       }
       if (!context.mounted) return;
 
-      for (final target in targets) {
-        _enqueueDownloadTask(target.file, target.fileName, target.savePath);
+      for (final target in plan.entries) {
+        _enqueueDownloadTask(
+          target.file,
+          target.fileName,
+          target.savePath,
+          allowDuplicate: target.allowDuplicate,
+        );
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(al.file_downloadBatchStarted(targets.length))),
-      );
+      if (!context.mounted) return;
+
+      final message = plan.entries.isNotEmpty
+          ? al.file_downloadBatchStarted(plan.entries.length)
+          : al.file_downloadEmptyFolder;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1446,9 +1476,6 @@ class _FileViewState extends State<_FileView> {
   void _showBatchActionMenu(BuildContext context, FileState state) {
     final al = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final downloadableFiles = state.selectedFiles
-        .where((file) => file.type != pbenum.FileType.FOLDER)
-        .toList();
 
     showModalBottomSheet(
       context: context,
@@ -1477,13 +1504,13 @@ class _FileViewState extends State<_FileView> {
                 context.read<FileBloc>().add(const FileSelectAllEvent());
               },
             ),
-            if (downloadableFiles.isNotEmpty)
+            if (state.selectedFiles.isNotEmpty)
               _MenuTile(
                 icon: Icons.download_outlined,
-                title: al.file_downloadSelected(downloadableFiles.length),
+                title: al.file_downloadSelected(state.selectedFiles.length),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _downloadFiles(context, downloadableFiles);
+                  _downloadEntries(context, state.selectedFiles);
                 },
               ),
             _MenuTile(

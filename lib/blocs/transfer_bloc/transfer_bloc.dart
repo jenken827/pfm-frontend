@@ -349,9 +349,13 @@ class TransferBloc extends Bloc<TransferEvent, TransferState> {
     Emitter<TransferState> emit,
   ) async {
     try {
-      // 检查是否有未完成的下载任务（用于断点续传）
-      final existingTask = await _bgService.storage
-          .getUncompletedDownloadTaskByFileId(event.fileId);
+      // 检查是否有未完成的下载任务（用于断点续传）；目录递归下载允许
+      // 为同一个服务端文件建立指向新目标目录的新任务。
+      final existingTask = event.allowDuplicate
+          ? null
+          : await _bgService.storage.getUncompletedDownloadTaskByFileId(
+              event.fileId,
+            );
 
       if (existingTask != null) {
         // 存在未完成的任务，恢复下载而不是创建新任务
@@ -377,7 +381,10 @@ class TransferBloc extends Bloc<TransferEvent, TransferState> {
         providerId: event.providerId,
       );
 
-      await _bgService.scheduleNewDownloadTask(record);
+      await _bgService.scheduleNewDownloadTask(
+        record,
+        allowDuplicate: event.allowDuplicate,
+      );
       getLogger().info('Scheduled download task: ${record.id}');
     } catch (e) {
       getLogger().error('Start download failed: $e');

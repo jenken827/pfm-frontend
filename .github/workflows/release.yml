@@ -132,8 +132,26 @@ jobs:
 
       - name: 依赖与代码生成
         shell: bash
+        timeout-minutes: 20
+        env:
+          GIT_TERMINAL_PROMPT: '0'
         run: |
-          flutter pub get
+          set -euo pipefail
+          # git 依赖偶发 HTTPS 传输卡死时，pub 会一直等待；限制低速传输并重试。
+          git config --global credential.helper ''
+          git config --global http.lowSpeedLimit 1000
+          git config --global http.lowSpeedTime 30
+          for attempt in 1 2 3; do
+            if flutter pub get; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::flutter pub get 连续 3 次失败"
+              exit 1
+            fi
+            echo "flutter pub get 第 ${attempt} 次失败，10 秒后重试"
+            sleep 10
+          done
           flutter gen-l10n
           dart run build_runner build --delete-conflicting-outputs
 
@@ -231,8 +249,26 @@ jobs:
 
       - name: 依赖与代码生成
         shell: bash
+        timeout-minutes: 20
+        env:
+          GIT_TERMINAL_PROMPT: '0'
         run: |
-          flutter pub get
+          set -euo pipefail
+          # git 依赖偶发 HTTPS 传输卡死时，pub 会一直等待；限制低速传输并重试。
+          git config --global credential.helper ''
+          git config --global http.lowSpeedLimit 1000
+          git config --global http.lowSpeedTime 30
+          for attempt in 1 2 3; do
+            if flutter pub get; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::flutter pub get 连续 3 次失败"
+              exit 1
+            fi
+            echo "flutter pub get 第 ${attempt} 次失败，10 秒后重试"
+            sleep 10
+          done
           flutter gen-l10n
           dart run build_runner build --delete-conflicting-outputs
 

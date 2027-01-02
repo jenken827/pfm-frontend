@@ -569,6 +569,8 @@
     "theme_system": "跟随系统",
     "theme_systemDesc": "根据系统设置自动切换",
     "theme_color": "主题颜色",
+    "theme_random": "随机",
+    "theme_randomDesc": "每次启动将随机选择主题颜色",
     "about_title": "关于",
     "about_version": "版本号",
     "about_appTitle": "个人文件管理器",

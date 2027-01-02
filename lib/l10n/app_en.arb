@@ -418,6 +418,8 @@
     "theme_system": "System",
     "theme_systemDesc": "Follow system setting",
     "theme_color": "Theme Color",
+    "theme_random": "Random",
+    "theme_randomDesc": "A random theme color will be selected on each launch",
     "about_title": "About",
     "about_version": "Version",
     "about_appTitle": "Personal File Manager",

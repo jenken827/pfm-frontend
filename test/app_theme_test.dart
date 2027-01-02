@@ -19,19 +19,29 @@ void main() {
       );
     });
 
-    test('未知或不在展示列表里的主题名回退默认方案', () {
+    test('主题色板覆盖除 custom 外的全部 FlexScheme 方案', () {
+      final expected = FlexScheme.values
+          .where((scheme) => scheme != FlexScheme.custom)
+          .toList();
+
+      expect(AppTheme.colorSchemes, expected);
+      expect(AppTheme.schemeDisplayName(FlexScheme.blueM3), 'Blue M3');
+      expect(AppTheme.schemeDisplayName(FlexScheme.materialHc), 'Material Hc');
+    });
+
+    test('未知或已排除的主题名回退默认方案', () {
       final unknown = AppTheme(themeName: 'not-a-scheme');
-      final legacy = AppTheme(themeName: FlexScheme.materialHc.name);
+      final custom = AppTheme(themeName: FlexScheme.custom.name);
       final defaultTheme = AppTheme(themeName: AppTheme.defaultScheme.name);
 
       expect(unknown.scheme, AppTheme.defaultScheme);
-      expect(legacy.scheme, AppTheme.defaultScheme);
+      expect(custom.scheme, AppTheme.defaultScheme);
       expect(
         unknown.light().colorScheme.primary,
         defaultTheme.light().colorScheme.primary,
       );
       expect(
-        legacy.light().colorScheme.primary,
+        custom.light().colorScheme.primary,
         defaultTheme.light().colorScheme.primary,
       );
     });
